@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "common_commit": "cfe96e1b603c6dbc4e916e54e30ef4b984326e0a",
+  "sukisu_commit": "ffb4837561e5a9d723b77199b130adf864da1b9d",
+  "susfs_commit": "3f1c5bf57019644abb15e4415b5ed593dc9d459a",
+  "ddk_recipe_commit": "1149888f44873f275019d03ee0dbb7dddf5a3055",
+  "ddk_image": "ghcr.io/ylarod/ddk-min:android15-6.6-20260828@sha256:51159bc935c75a282fc65bc87e02f16bd098d1cdf55dc558c4fdd0fcf7a132e2",
+  "clang": "clang-r510928",
+  "version_code": 41184,
+  "version_full": "v4.3.0-r2-ffb48375@main",
+  "inputs_origin": "Options and exported-interface CRCs extracted from the user-supplied stock kernel; no original binary, build-user banner, paths, or addresses included.",
+  "stock_exports_count": 9116,
+  "sha256": {
+    "patches/0001-pin-main-version.patch": "783d6ec219bb460475fb64d8e049d4f4c7a325a3af9438092520e43a2b43536c",
+    "inputs/stock-options.config": "a60992fc9828be54ac725a3383ea96f3af3395e0466869db77d9849dc211bc44",
+    "inputs/stock-exports.tsv": "521780c3042a6d8e2b684716fa1cc82a258a78b7c99249e6c0d60986f29eb2f6",
+    "patches/0002-mount-hide-default-off.patch": "b7c6ed1f816bc2e248e3f02b13980a64d2d9bec3d287786dc0e737b104e9b073"
+  },
+  "runtime_crc_contract": "Official DDK modpost creates an empty __versions section. Independent offline ABI review is required. No kernel check_version implementation is modified.",
+  "mount_hide_default": false
+}

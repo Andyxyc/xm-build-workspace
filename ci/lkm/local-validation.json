@@ -1,0 +1,10 @@
+{
+  "bash_syntax": "passed",
+  "python_syntax": "passed",
+  "workflow_parse_and_trigger_scope": "passed",
+  "source_input_hashes": "passed",
+  "two_real_source_patch_application": "passed",
+  "duplicate_patch_rejected": "passed",
+  "container_build": "not executed locally; first CI run pending",
+  "stock_abi_and_device_validation": "pending"
+}

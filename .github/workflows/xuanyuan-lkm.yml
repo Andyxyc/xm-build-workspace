@@ -1,0 +1,56 @@
+name: Build stock-kernel SukiSU41184 and SUSFS modules
+on:
+  workflow_dispatch:
+  push:
+    branches: [xuanyuan-41184-20261129-8a2550]
+    paths:
+      - ci/lkm/**
+      - .github/workflows/xuanyuan-lkm.yml
+permissions:
+  contents: read
+concurrency:
+  group: xuanyuan-lkm-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  modules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    container:
+      image: ghcr.io/ylarod/ddk-min:android15-6.6-20260828@sha256:51159bc935c75a282fc65bc87e02f16bd098d1cdf55dc558c4fdd0fcf7a132e2
+    env:
+      CI_JOBS: '4'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Validate recipe
+        run: |
+          set -euo pipefail
+          bash -n ci/lkm/build.sh
+          python3 - <<'PY'
+          import gzip, pathlib
+          base = pathlib.Path('ci/lkm/inputs')
+          for name in ('stock-options.config', 'stock-exports.tsv'):
+              target = base / name
+              if target.exists():
+                  raise SystemExit('Refusing to overwrite ' + str(target))
+              target.write_bytes(gzip.decompress((base / (name + '.gz')).read_bytes()))
+          PY
+          python3 ci/lkm/support.py inputs ci/lkm
+          mkdir -p artifacts/lkm/reports
+      - name: Prepare exact 6.6.118 headers and compile both modules
+        run: |
+          set -euo pipefail
+          bash ci/lkm/build.sh "$RUNNER_TEMP/xuanyuan-lkm-source" "$GITHUB_WORKSPACE/artifacts/lkm" 2>&1 | tee artifacts/lkm/reports/build.log
+      - name: Upload unstripped modules and diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: xuanyuan-SukiSU41184-SUSFS-LKM-review
+          path: artifacts/lkm/
+          if-no-files-found: warn
+          compression-level: 1
+          retention-days: 14
