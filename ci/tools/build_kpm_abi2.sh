@@ -10,7 +10,7 @@ export LC_ALL=C TZ=UTC
 
 readonly KP_COMMIT=1c5b608916357ac86a94cc736e235db1fac4a29d
 readonly KP_REPO=https://github.com/SukiSU-Nova/SukiSU_KernelPatch_patch.git
-readonly SUKISU_BUILTIN_COMMIT=f9aa2fec23c3f4a06a935f69dc04cb85b261e7f3
+readonly SUKISU_BRIDGE_COMMIT=ffb4837561e5a9d723b77199b130adf864da1b9d
 readonly TOOLCHAIN_NAME=arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf
 readonly TOOLCHAIN_SHA256=62d66e0ad7bd7f2a183d236ee301a5c73c737c886c7944aa4f39415aab528daf
 readonly TOOLCHAIN_URL="https://armkeil.blob.core.windows.net/developer/Files/downloads/gnu/12.2.rel1/binrel/${TOOLCHAIN_NAME}.tar.xz"
@@ -92,7 +92,7 @@ cross="$work/toolchain/$TOOLCHAIN_NAME/bin/aarch64-none-elf-"
 [[ $("${cross}gcc" -dumpmachine) == aarch64-none-elf ]] || fail 'Wrong cross compiler target.'
 "${cross}gcc" --version > "$out/cross-compiler.txt"
 
-download "https://raw.githubusercontent.com/SukiSU-Nova/SukiSU-Nova/$SUKISU_BUILTIN_COMMIT/kernel/extension/kpm/bridge.h" "$out/source_headers/sukisu-bridge.h"
+download "https://raw.githubusercontent.com/SukiSU-Nova/SukiSU-Nova/$SUKISU_BRIDGE_COMMIT/kernel/extension/kpm/bridge.h" "$out/source_headers/sukisu-bridge.h"
 check_sha256 "$BRIDGE_SHA256" "$out/source_headers/sukisu-bridge.h"
 check_sha256 "$KP_HEADER_SHA256" "$src/kernel/patch/sukisu/supercall.h"
 install -m 0644 "$src/kernel/patch/sukisu/supercall.h" "$out/source_headers/kp-supercall.h"
@@ -144,7 +144,7 @@ install -m 0755 "$src/tools/kptools" "$out/kptools-linux"
 [[ $("$out/kptools-linux" -v -k "$out/kpimg-android") == e00 ]] || fail 'Payload version is not 0.14.0.'
 "$out/kptools-linux" -l -k "$out/kpimg-android" > "$out/payload-info.txt"
 
-python3 - "$out" "$KP_COMMIT" "$SUKISU_BUILTIN_COMMIT" "$TOOLCHAIN_URL" "$TOOLCHAIN_SHA256" "$SOURCE_DATE_EPOCH" <<'PY'
+python3 - "$out" "$KP_COMMIT" "$SUKISU_BRIDGE_COMMIT" "$TOOLCHAIN_URL" "$TOOLCHAIN_SHA256" "$SOURCE_DATE_EPOCH" <<'PY'
 import hashlib, json, pathlib, struct, sys
 out = pathlib.Path(sys.argv[1])
 payload = (out/'kpimg-android').read_bytes()
@@ -166,7 +166,7 @@ def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 artifacts = {n: {'size': (out/n).stat().st_size, 'sha256': sha(out/n)}
              for n in ('kpimg-android','kpimg-android.elf','kptools-linux')}
 report = {
- 'kernelpatch_commit': sys.argv[2], 'sukisu_builtin_commit': sys.argv[3],
+ 'kernelpatch_commit': sys.argv[2], 'sukisu_bridge_commit': sys.argv[3],
  'sukisu_requested_version': 41184, 'payload_version': '0.14.0',
  'bridge_abi': 2, 'architecture': 'arm64', 'configuration': 'android,release',
  'toolchain_url': sys.argv[4], 'toolchain_sha256': sys.argv[5],

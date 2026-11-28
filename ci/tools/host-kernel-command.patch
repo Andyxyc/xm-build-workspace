@@ -21,3 +21,14 @@ diff --git a/userspace/ksud/src/cli_non_android.rs b/userspace/ksud/src/cli_non_
          Commands::GetSign { apk } => {
              let sign = apk_sign::get_apk_signature(&apk)?;
              println!("size: {:#x}, hash: {}", sign.0, sign.1);
+diff --git a/userspace/ksud/src/main.rs b/userspace/ksud/src/main.rs
+--- a/userspace/ksud/src/main.rs
++++ b/userspace/ksud/src/main.rs
+@@ -30,6 +30,7 @@ mod dynamic_manager;
+ mod extension;
+ #[cfg(target_os = "android")]
+ mod extension_id;
++#[cfg(target_os = "android")]
+ mod feature;
+ mod feature_id;
+ #[cfg(target_os = "android")]
