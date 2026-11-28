@@ -1,0 +1,23 @@
+diff --git a/userspace/ksud/src/cli_non_android.rs b/userspace/ksud/src/cli_non_android.rs
+--- a/userspace/ksud/src/cli_non_android.rs
++++ b/userspace/ksud/src/cli_non_android.rs
+@@ -17,6 +17,10 @@ struct Args {
+ 
+ #[derive(clap::Subcommand, Debug)]
+ enum Commands {
++    /// Extract or repack a kernel using the upstream boot image parser
++    #[command(subcommand)]
++    BootKernel(crate::boot_patch::BootKernelCommand),
++
+     /// Patch boot or init_boot images to apply KernelSU
+     BootPatch(BootPatchArgs),
+ 
+@@ -52,6 +56,8 @@ pub fn run() -> Result<()> {
+     log::info!("command: {:?}", cli.command);
+ 
+     let result = match cli.command {
++        Commands::BootKernel(command) => crate::boot_patch::boot_kernel(command),
++
+         Commands::GetSign { apk } => {
+             let sign = apk_sign::get_apk_signature(&apk)?;
+             println!("size: {:#x}, hash: {}", sign.0, sign.1);

@@ -1,0 +1,45 @@
+name: Build pinned SukiSU 41184 image tools and KPM ABI2
+on:
+  push:
+    branches: [xuanyuan-41184-20261129-8a2550]
+    paths:
+      - 'ci/tools/**'
+      - '.github/workflows/xuanyuan-tools.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kpm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential git curl xz-utils python3 zlib1g-dev
+      - name: Compile pinned KPM source
+        run: bash ci/tools/build_kpm_abi2.sh "$RUNNER_TEMP/kpm-output"
+      - name: Upload KPM build and provenance
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: kpm-abi2-source-built
+          path: ${{ runner.temp }}/kpm-output/
+          if-no-files-found: error
+          retention-days: 14
+  host-tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential clang libclang-dev pkg-config libssl-dev python3
+      - name: Select stable Rust
+        run: rustup update stable --no-self-update && rustup default stable
+      - name: Compile upstream host image tool
+        run: bash ci/tools/build-host-ksud.sh "$RUNNER_TEMP/host-ksud-source" "$RUNNER_TEMP/host-ksud-output"
+      - name: Upload host tool and provenance
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sukisu-41184-host-image-tool
+          path: ${{ runner.temp }}/host-ksud-output/
+          if-no-files-found: error
+          retention-days: 14
