@@ -50,6 +50,9 @@ git -C "$work/SukiSU" apply --check "$recipe/patches/0002-mount-hide-default-off
 git -C "$work/SukiSU" apply "$recipe/patches/0002-mount-hide-default-off.patch"
 python3 "$recipe/support.py" prepare "$recipe" "$work" "$out"
 export KDIR="$work/kdir/android15-6.6"
+# This is a separate 6.6.118 header build, never a mixed build against the
+# container's reference kernel. Keep the source tree's missing-vmlinux guard.
+unset KBUILD_MIXED_TREE
 mkdir -p -- "$KDIR"
 cp -- "$recipe/inputs/stock-options.config" "$KDIR/.config"
 

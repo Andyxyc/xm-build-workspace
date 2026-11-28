@@ -64,7 +64,7 @@ def prepare(recipe, work, out):
         if digest(common / name) != expected:
             fail(f'DDK helper unexpectedly modified protected source: {name}')
     modfinal = (common / 'scripts/Makefile.modfinal').read_text()
-    if 'if [ ! -f vmlinux ]; then' not in modfinal:
+    if 'if [ ! -f $(mixed-build-prefix)vmlinux ]; then' not in modfinal:
         fail('Expected Kbuild no-vmlinux BTF skip path is unavailable')
     exports = [row.split('\t')[0] for row in (recipe / 'inputs/stock-exports.tsv').read_text().splitlines()]
     (common / 'abi_symbollist.raw').write_text('\n'.join(exports) + '\n')
