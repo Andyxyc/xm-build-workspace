@@ -1,0 +1,209 @@
+name: moksu R7.11 native compatibility rebuild and verified package
+on:
+  push:
+    branches: [moksu-ksu32741-r711-20261129]
+    paths: ['.github/workflows/moksu-r711-native-compat.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: moksu-r711-native-compat-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    name: Apply bounded Rust compatibility fixes and rebuild both native ABIs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: config, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          repository: tiann/KernelSU
+          ref: 339c2ac700e71ed2f33067dab137fc5a74b56725
+          fetch-depth: 0
+          path: source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: moksu-r711-source
+          path: input
+          run-id: 46241852598
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: 'moksu-r711-kmi-*'
+          path: lkms
+          merge-multiple: true
+          run-id: 46241852598
+          github-token: ${{ github.token }}
+      - name: Restore exact source and apply reviewed expression-equivalent fixes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          python3 input/restore_source.py source input/moksu-r711-source.tar.gz out/native-source-restore.json
+          python3 config/moksu/r711/apply_lint_compat.py source config/moksu/r711/rust-lint-compat.patch config/moksu/r711/lint-compat-hashes.json 2>&1 | tee out/source-compat-R711.log
+          mkdir -p source/moksu-build/r711
+          cp -a config/moksu/r711/. source/moksu-build/r711/
+          node --check source/userspace/ksud/assets/webadmin/app.js
+          cp out/native-source-restore.json out/revalidation-source-restore.json
+          cp source/R711-core-upgrade.json source/R711-baseline-check.json source/R710-input-checks.json source/R711-toolchain-compat.json out/
+          cp config/moksu/r711/rust-lint-compat.patch config/moksu/r711/lint-compat-hashes.json out/
+          cp input/source-upgrade.log out/
+          cp input/moksu-r711-build-config.tar.gz out/moksu-r711-source-build-config.tar.gz
+          cp input/build-config-commit.txt out/source-build-config-commit.txt
+          tar --exclude=.git --exclude=target --exclude=build --exclude=.gradle --exclude=.cxx --exclude=__pycache__ -czf out/moksu-r711-source.tar.gz -C source .
+          tar --exclude=.git --exclude=__pycache__ -czf out/moksu-r711-build-config.tar.gz -C config moksu .github
+          git -C config rev-parse HEAD > out/build-config-commit.txt
+          sha256sum out/moksu-r711-source.tar.gz > out/source-sha256.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          kmis={'android12-5.10','android13-5.10','android13-5.15','android14-5.15','android14-6.1','android15-6.6','android16-6.12','android17-6.18'}
+          for arch in ('aarch64','x86_64'):
+              assert {p.name for p in Path('lkms',arch).glob('*_kernelsu.ko')}=={k+'_kernelsu.ko' for k in kmis}
+          PY
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '21'}
+      - uses: android-actions/setup-android@v3
+        with: {packages: platform-tools, cmdline-tools-version: 16111833, log-accepted-android-sdk-licenses: false}
+      - name: Prepare Android native build and checking toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'ndk;29.0.14206865'
+          sudo apt-get update
+          sudo apt-get install -y libclang-dev
+          rustup update stable
+          rustup component add clippy rustfmt
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install cargo-ndk --version 4.1.2 --locked
+          cargo ndk --version | tee out/cargo-ndk-version.log
+      - name: Rebuild both native ABIs with all 16 existing verified modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+          bash source/moksu-build/ksu331/build_userspace.sh 2>&1 | tee out/native-R711.log
+          for triple in aarch64-linux-android x86_64-linux-android; do
+            cp "source/target/$triple/release/ksuinit" "out/$triple/ksuinit"
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib,json,os,struct
+          records={}
+          binaries={}
+          for arch,machine in (('aarch64',183),('x86_64',62)):
+              for module in sorted(Path('lkms',arch).glob('*_kernelsu.ko')):
+                  embedded=Path('source/userspace/ksud/bin',arch,module.name)
+                  assert embedded.read_bytes()==module.read_bytes(),module
+                  records[arch+'/'+module.name]={'sha256':hashlib.sha256(embedded.read_bytes()).hexdigest(),'size':embedded.stat().st_size,'copied_byte_identically':True}
+              triple=arch+'-linux-android'
+              init=Path('source/userspace/ksud/bin',arch,'ksuinit')
+              assert init.read_bytes()==Path('out',triple,'ksuinit').read_bytes()
+              records[arch+'/ksuinit']={'sha256':hashlib.sha256(init.read_bytes()).hexdigest(),'size':init.stat().st_size,'copied_byte_identically':True}
+              for name in ('ksud','ksuinit'):
+                  data=Path('out',triple,name).read_bytes()
+                  assert data.startswith(b'\x7fELF') and struct.unpack_from('<H',data,18)[0]==machine
+                  binaries[triple+'/'+name]=hashlib.sha256(data).hexdigest()
+          assert len(records)==18 and len(binaries)==4
+          Path('out/embedded-build-inputs.json').write_text(json.dumps(records,indent=2)+'\n')
+          provenance={'original_build_run':46241852598,'native_build_run':os.environ['GITHUB_RUN_ID'],'check_run':os.environ['GITHUB_RUN_ID'],'check_config_commit':os.environ['GITHUB_SHA'],'upstream_commit':'339c2ac700e71ed2f33067dab137fc5a74b56725','native_binary_sha256':binaries,'embedded_input_sha256':{k:v['sha256'] for k,v in records.items()},'release_binaries_rebuilt':True,'rebuild_reason':'Four expression-equivalent Rust Clippy compatibility fixes; manager, UAPI and web assets preserved'}
+          Path('out/revalidation-provenance.json').write_text(json.dumps(provenance,indent=2)+'\n')
+          PY
+      - name: Run Android arm64 compilation and Clippy checks without lowering lint levels
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+          export KSU_PACKAGE_NAME=com.moksu.manager
+          export CARGO_NET_GIT_FETCH_WITH_CLI=true
+          source .github/scripts/setup-rust-build.sh aarch64-linux-android 26
+          cd userspace/ksud
+          cargo ndk -t arm64-v8a --platform 26 check --locked 2>&1 | tee "$GITHUB_WORKSPACE/out/cargo-ndk-check-R711.log"
+          cargo ndk -t arm64-v8a --platform 26 clippy --locked 2>&1 | tee "$GITHUB_WORKSPACE/out/cargo-ndk-clippy-R711.log"
+      - name: Record full formatting diagnostics and verify release binaries stayed unchanged during checks
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib,json,os,re,subprocess
+          workspace=Path(os.environ['GITHUB_WORKSPACE'])
+          out=workspace/'out'
+          result=subprocess.run(['cargo','fmt','--package','ksud','--','--check'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+          (out/'cargo-fmt-R711.log').write_text(result.stdout)
+          check=(out/'cargo-ndk-check-R711.log').read_text()
+          clippy=(out/'cargo-ndk-clippy-R711.log').read_text()
+          provenance=json.loads((out/'revalidation-provenance.json').read_text())
+          for name,expected in provenance['native_binary_sha256'].items():
+              assert hashlib.sha256((out/name).read_bytes()).hexdigest()==expected,name
+          manifest=json.loads((workspace/'config/moksu/r711/lint-compat-hashes.json').read_text())
+          for item in manifest:
+              assert hashlib.sha256(Path(item['path']).read_bytes()).hexdigest()==item['after_sha256'],item['path']
+          report={'cargo_ndk_version':'4.1.2','cargo_ndk_platform':26,'ndk_version':'29.0.14206865','original_build_run':46241852598,'native_build_run':os.environ['GITHUB_RUN_ID'],'check_run':os.environ['GITHUB_RUN_ID'],'cargo_ndk_arm64_check':'passed','cargo_ndk_arm64_clippy':'passed_with_diagnostics' if 'warning:' in clippy else 'passed','cargo_check_warning_lines':len(re.findall(r'^warning:',check,re.M)),'cargo_clippy_warning_lines':len(re.findall(r'^warning:',clippy,re.M)),'cargo_fmt_check_exit_code':result.returncode,'cargo_fmt_check_passed':result.returncode==0,'source_reformatted':False,'release_binaries_unchanged':True,'release_binaries_unchanged_scope':'Only during cargo check, Clippy and formatting diagnostics after this run rebuilt them','formatting_scope':'ksud package including preserved R7.10 custom code; diagnostic only to avoid unrelated baseline rewrites','lint_levels_reduced':False}
+          (out/'native-validation.json').write_text(json.dumps(report,indent=2)+'\n')
+          print(json.dumps(report,indent=2))
+          if result.returncode:
+              print('::warning::cargo fmt --check found formatting differences; full diagnostics retained in cargo-fmt-R711.log; source was not rewritten and formatting is not reported as passing')
+              print(result.stdout[:12000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: moksu-r711-native-compatible-complete, path: out/, retention-days: 30, if-no-files-found: error}
+  package:
+    name: Package tested manager with rebuilt compatible native payloads
+    needs: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: config, persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {name: moksu-r711-native-compatible-complete, path: native}
+      - uses: actions/download-artifact@v4
+        with: {name: moksu-r711-native-compatible-complete, path: input}
+      - uses: actions/download-artifact@v4
+        with:
+          name: moksu-r711-android-tested
+          path: android
+          run-id: 46241852598
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: 'moksu-r711-kmi-*'
+          path: lkms
+          merge-multiple: true
+          run-id: 46241852598
+          github-token: ${{ github.token }}
+      - uses: android-actions/setup-android@v3
+        with: {packages: platform-tools, cmdline-tools-version: 16111833, log-accepted-android-sdk-licenses: false}
+      - run: sdkmanager 'build-tools;37.0.0'
+      - name: Verify package and export complete unsigned delivery for original signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out/lib64
+          python3 config/moksu/r711/package.py
+          BT="$ANDROID_HOME/build-tools/37.0.0"
+          "$BT/zipalign" -p -f 4 out/merged-unaligned.apk out/moksu-KSU32741-R7.11-UNSIGNED.apk
+          "$BT/zipalign" -c -v 4 out/moksu-KSU32741-R7.11-UNSIGNED.apk > out/alignment-report.txt
+          "$BT/aapt" dump badging out/moksu-KSU32741-R7.11-UNSIGNED.apk > out/apk-badging.txt
+          "$BT/aapt" dump permissions out/moksu-KSU32741-R7.11-UNSIGNED.apk > out/permissions.txt
+          grep -q "name='com.moksu.manager' versionCode='32741' versionName='3.3.1-CI32741-R7.11'" out/apk-badging.txt
+          grep -q "application-label:'moksu'" out/apk-badging.txt
+          cp "$BT/lib/apksigner.jar" "$BT/zipalign" "$BT/aapt" out/
+          cp "$BT/lib64/libc++.so" out/lib64/
+          cp native/R711-toolchain-compat.json native/rust-lint-compat.patch native/lint-compat-hashes.json out/
+          cp native/revalidation-provenance.json native/revalidation-source-restore.json out/
+          cp native/moksu-r711-source-build-config.tar.gz native/source-build-config-commit.txt out/
+          git -C config rev-parse HEAD > out/final-build-config-commit.txt
+          cmp out/build-config-commit.txt out/final-build-config-commit.txt
+          sha256sum out/moksu-KSU32741-R7.11-UNSIGNED.apk > out/unsigned-sha256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: moksu-r711-tested-complete-unsigned, path: out/, retention-days: 30, if-no-files-found: error}
