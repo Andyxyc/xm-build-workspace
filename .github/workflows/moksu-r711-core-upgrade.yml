@@ -194,12 +194,13 @@ jobs:
           rustup update stable
           rustup component add clippy rustfmt
           rustup target add aarch64-linux-android x86_64-linux-android
-          cargo install cargo-ndk --locked
+          cargo install cargo-ndk --version 4.1.2 --locked
       - name: Build both architectures with current native assets
         shell: bash
         run: |
           set -euo pipefail
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
           bash source/moksu-build/ksu331/build_userspace.sh 2>&1 | tee out/native-R711.log
           for triple in aarch64-linux-android x86_64-linux-android; do
             cp "source/target/$triple/release/ksuinit" "out/$triple/ksuinit"
@@ -225,12 +226,13 @@ jobs:
         run: |
           set -euo pipefail
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
           export KSU_PACKAGE_NAME=com.moksu.manager
           export CARGO_NET_GIT_FETCH_WITH_CLI=true
           source .github/scripts/setup-rust-build.sh aarch64-linux-android 26
           cd userspace/ksud
-          cargo ndk -t arm64-v8a -p 26 check --locked 2>&1 | tee "$GITHUB_WORKSPACE/out/cargo-ndk-check-R711.log"
-          cargo ndk -t arm64-v8a -p 26 clippy --locked 2>&1 | tee "$GITHUB_WORKSPACE/out/cargo-ndk-clippy-R711.log"
+          cargo ndk -t arm64-v8a --platform 26 check --locked 2>&1 | tee "$GITHUB_WORKSPACE/out/cargo-ndk-check-R711.log"
+          cargo ndk -t arm64-v8a --platform 26 clippy --locked 2>&1 | tee "$GITHUB_WORKSPACE/out/cargo-ndk-clippy-R711.log"
       - name: Report formatting diagnostics without rewriting preserved source
         shell: bash
         working-directory: source
