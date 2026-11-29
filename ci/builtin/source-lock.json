@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "common_commit": "cfe96e1b603c6dbc4e916e54e30ef4b984326e0a",
   "sukisu_commit": "ffb4837561e5a9d723b77199b130adf864da1b9d",
   "ddk_image": "ghcr.io/ylarod/ddk-min:android15-6.6-20260828@sha256:51159bc935c75a282fc65bc87e02f16bd098d1cdf55dc558c4fdd0fcf7a132e2",
@@ -21,5 +21,37 @@
     "CONFIG_F2FS_VIP_FILE",
     "CONFIG_SCSI_DISCARD",
     "CONFIG_SCSI_FASTDISCARD"
-  ]
+  ],
+  "sha256": {
+    "inputs/xuanyuan-stock-module-certs.pem": "704cc9fd333d73313c2bca1b8bc3d71f9bc4948e209e0c99865ab8fae878cf94",
+    "inputs/stock-gki-unprotected-symbols.txt.gz": "d4d5e4ff074345a962bc03c00c7d11ab8643b1c72cc403b46dcf47ea4ce4b000"
+  },
+  "stock_module_trust": {
+    "config_path": "certs/xuanyuan-stock-module-certs.pem",
+    "public_cert_der_sha256": "3f96456ce48b5477edeac7a90c73345a0d22aac43679c5c766d2324e8a9f72f4",
+    "public_cert_der_bytes": 1357,
+    "public_certificate_only": true,
+    "private_key_available": false,
+    "verified_detached_module_signatures": 96,
+    "verification_scope": "Exact stock system_dlkm and vendor_boot examined separately; no private key used",
+    "reason": "Preserve stock signed GKI module trust and MODULE_SIG_PROTECT export policy while retaining fresh build signer"
+  },
+  "stock_gki_unprotected": {
+    "count": 9312,
+    "entry_width": 59,
+    "text_sha256": "9c37a73f2ce5e1cfb03502563be97ac25ce9d7e055343bee5a6178a107e04edd",
+    "packed_bytes": 549408,
+    "packed_sha256": "2483006bbf9ff35a3c48d17e8c4401cfd206cf8bcd8000a314bf2b80b2e2c556",
+    "stock_image_offset": "0x10c8c1c",
+    "stock_image_sha256": "7c9ecc459dde9a87c1fd9d8c0227cee1957ac8cde7f9d6cbe9aba4a3cbf6f91d",
+    "role": "Exact runtime unsigned-module access policy, distinct from 9116 core export CRC baseline"
+  },
+  "stock_gki_protected": {
+    "count": 509,
+    "entry_width": 44,
+    "packed_bytes": 22396,
+    "packed_sha256": "7fe531a2e91f89282b309a6727bc6ae9456e2940cb37bd87cecfb1b2171642bc",
+    "source_list": "android/abi_gki_protected_exports_aarch64",
+    "stock_image_offset": "0x10c34a0"
+  }
 }

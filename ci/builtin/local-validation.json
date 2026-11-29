@@ -1,100 +1,218 @@
 {
-  "checks": [
+  "validation_revision": 2,
+  "scope": "Local script syntax, immutable public inputs, synthetic guard fixtures; no new kernel was compiled locally",
+  "prior_revision_checks": [
     {
       "check": "all 9116 CRCs match",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "wrong LZ4 CRC rejected",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "missing export rejected",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "same name in loadable module does not satisfy builtin export",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "duplicate export rejected",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "known config differences accepted and documented",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CONFIG_CFI_CLANG unsafe deviation rejected",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CONFIG_KPM unsafe deviation rejected",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CONFIG_FTRACE_SYSCALLS unsafe deviation rejected",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CONFIG_MODULE_SIG_PROTECT unsafe deviation rejected",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CLI no arguments rejects before build",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CLI empty work rejects before build",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CLI root target rejects before build",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CLI same dirs rejects before build",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CLI work whitespace rejects before build",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CLI work ampersand rejects before build",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CLI work exclamation rejects before build",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CLI output nested rejects before build",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CLI source nested rejects before build",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CLI existing source rejects before build",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CLI jobs zero rejects before build",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "CLI jobs over cap rejects before build",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     },
     {
       "check": "special output path is safely quoted at dependency preflight",
-      "passed": true
+      "passed": true,
+      "scope": "earlier synthetic guard tests and CLI preflight; not actual 9116 compiled-image match"
     }
   ],
-  "count": 23,
+  "policy_revision_checks": [
+    {
+      "check": "pinned original module certificate and both stock allowlist hashes accepted",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "private-key block rejected by public PEM parser",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "runtime table duplicate names rejected",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "protected packed table lock independently matches original stock Image bytes",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "unprotected packed table lock independently matches original stock Image bytes",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "synthetic Image policy fixture accepted with exact two tables and both public certs",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "changed runtime allowlist",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "changed protected table",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "corrupt trusted stock certificate",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "wrong generated runtime table entry width",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "missing table symbol in generated map",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "runtime table header count mismatch",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "only fresh signer trusted and stock cert omitted",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "synthetic config allows only exact additional stock public-cert path",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "CONFIG_SYSTEM_TRUSTED_KEYS policy deviation rejected",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "CONFIG_MODULE_SIG_PROTECT policy deviation rejected",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "CONFIG_TRIM_UNUSED_KSYMS policy deviation rejected",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    },
+    {
+      "check": "CONFIG_MODULE_SIG_KEY policy deviation rejected",
+      "passed": true,
+      "scope": "synthetic guard fixture or immutable input preflight; not compiled-kernel verification"
+    }
+  ],
+  "count": 41,
   "full_compile_run_locally": false,
+  "actual_new_image_verified": false,
   "android_device_tested": false,
   "shellcheck_available": false
 }
