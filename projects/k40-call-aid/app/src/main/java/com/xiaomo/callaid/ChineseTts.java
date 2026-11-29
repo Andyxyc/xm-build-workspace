@@ -110,7 +110,10 @@ final class ChineseTts {
         }
         scanning = false;
         ready = true;
-        try { selected = tts.getCurrentEngine(); } catch (Throwable ignored) {}
+        try {
+            String requested = engines.get(index - 1);
+            selected = requested != null ? requested : tts.getDefaultEngine();
+        } catch (Throwable ignored) {}
         if (selected == null || selected.isEmpty()) selected = "系统默认";
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override public void onStart(String utteranceId) {}
