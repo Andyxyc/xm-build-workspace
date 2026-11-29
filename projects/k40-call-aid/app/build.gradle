@@ -1,0 +1,23 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.xiaomo.callaid'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.xiaomo.callaid'
+        minSdk 26
+        targetSdk 33
+        versionCode 1
+        versionName '0.1.0-rc1'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    // Xposed API 仅供编译，运行时使用设备 Vector 实现。
+    compileOnly files('libs/xposed-api82-stubs.jar')
+    testImplementation 'junit:junit:4.13.2'
+}

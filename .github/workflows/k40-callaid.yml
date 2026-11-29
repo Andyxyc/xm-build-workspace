@@ -1,0 +1,47 @@
+name: K40 Call Aid - Android APK
+on:
+  push:
+    branches:
+      - 'k40-callaid/**'
+    paths:
+      - 'projects/k40-call-aid/**'
+      - '.github/workflows/k40-callaid.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: projects/k40-call-aid
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Check preflight script
+        run: sh -n tools/k40_precheck.sh
+      - name: Build and test
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug
+      - name: Compute SHA-256
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          cd app/build/outputs/apk/debug
+          sha256sum app-debug.apk > app-debug.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: K40CallAid-debug-APK
+          path: |
+            projects/k40-call-aid/app/build/outputs/apk/debug/app-debug.apk
+            projects/k40-call-aid/app/build/outputs/apk/debug/app-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
