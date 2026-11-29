@@ -43,7 +43,7 @@ public final class MainActivity extends Activity {
                 return;
             }
             if (!voice.isReady()) {
-                state.setText("当前没有可用中文语音，请先重试检测或安装语音数据");
+                state.setText("没有可用中文语音引擎。请先下载安装中文引擎并设为系统首选，再重新检查");
                 return;
             }
             if (voice.speak("家人来电话了，请点击绿色接听按钮", "self-test")) {
@@ -58,17 +58,16 @@ public final class MainActivity extends Activity {
         retry.setOnClickListener(v -> startDetect());
         add(root, retry, 16);
 
-        TextView install = action("安装中文语音数据", 22, Color.rgb(96, 103, 111));
+        TextView install = action("下载离线中文语音引擎", 22, Color.rgb(96, 103, 111));
         install.setOnClickListener(v -> {
             try {
-                Intent intent = new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA);
-                if (intent.resolveActivity(getPackageManager()) == null) {
-                    state.setText("未找到语音数据安装界面，请先安装支持中文的 TTS 引擎");
-                    return;
-                }
+                Intent intent = new Intent(Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://f-droid.org/packages/com.benjaminwan.chinesettstflite/"));
+                intent.addCategory(Intent.CATEGORY_BROWSABLE);
                 startActivity(intent);
+                state.setText("安装后在系统文字转语音设置里选择中文引擎，再回来重新检查");
             } catch (Throwable e) {
-                state.setText("无法打开语音数据安装界面，请检查系统 TTS 设置");
+                state.setText("无法打开浏览器。请访问 F-Droid 搜索 ChineseTtsTflite");
             }
         });
         add(root, install, 14);
@@ -77,7 +76,7 @@ public final class MainActivity extends Activity {
         settings.setOnClickListener(v -> openSettings());
         add(root, settings, 14);
 
-        TextView tip = text("建议先检查试听，再用另一部手机拨打联系人号码，"
+        TextView tip = text("安装中文引擎后，在系统文字转语音设置里设为首选。试听成功，再用另一部手机拨打联系人号码，"
                 + "确认来电报备注、接通后立即停止。", 18, false);
         add(root, tip, 24);
 

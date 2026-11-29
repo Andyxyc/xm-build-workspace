@@ -5,11 +5,11 @@ android {
     namespace 'com.xiaomo.callaid'
     compileSdk 35
     defaultConfig {
-        applicationId 'com.xiaomo.callaid.v021'
+        applicationId 'com.xiaomo.callaid.v022'
         minSdk 26
         targetSdk 33
-        versionCode 3
-        versionName '0.2.1-rc1'
+        versionCode 4
+        versionName '0.2.2-rc1'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
