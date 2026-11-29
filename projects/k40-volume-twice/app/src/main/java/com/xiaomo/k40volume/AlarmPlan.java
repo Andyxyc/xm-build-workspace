@@ -26,7 +26,12 @@ final class AlarmPlan {
     static boolean enable(Context c) {
         try {
             scheduleAll(c);
-            return prefs(c).edit().putBoolean(ENABLED, true).commit();
+            boolean saved = prefs(c).edit().putBoolean(ENABLED, true).commit();
+            if (saved) {
+                prefs(c).edit().putString("lastResult",
+                        "两次定时已启用；等待 04:01 / 07:00 执行").apply();
+            }
+            return saved;
         } catch (RuntimeException e) {
             cancelAll(c);
             prefs(c).edit().putBoolean(ENABLED, false).apply();
@@ -36,7 +41,8 @@ final class AlarmPlan {
     }
 
     static void disable(Context c) {
-        prefs(c).edit().putBoolean(ENABLED, false).commit();
+        prefs(c).edit().putBoolean(ENABLED, false)
+                .putString("lastResult", "两次定时已关闭").commit();
         cancelAll(c);
     }
 
