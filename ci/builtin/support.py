@@ -166,6 +166,7 @@ def prepare(repo, work, out):
         'mode': 'genuine CONFIG_KSU=y full ACK link',
         'source_reconstruction_of_oem_kernel': False,
         'kernel_binary_patched_for_kpm': False,
+        'erofs_oem_margin_patch': lock['erofs_oem_margin'],
         'device_verified': False,
         'known_missing_oem_implementations': lock['missing_oem_implementations'],
         'module_version_verifier_modified': False,
@@ -204,6 +205,7 @@ def config(repo, work, out):
         'CONFIG_HEADERS_INSTALL': 'y', 'CONFIG_DEBUG_INFO_DWARF5': 'y',
         'CONFIG_DEBUG_INFO_BTF': 'y', 'CONFIG_GKI_HACKS_TO_FIX': 'y',
         'CONFIG_KPROBES': 'y', 'CONFIG_KRETPROBES': 'y', 'CONFIG_EXT4_FS': 'y',
+        'CONFIG_EROFS_FS': 'y', 'CONFIG_EROFS_FS_ZIP': 'y',
         'CONFIG_FTRACE_SYSCALLS': 'n',
         'CONFIG_LOCALVERSION': '"-4k"', 'CONFIG_LOCALVERSION_AUTO': 'y',
         'CONFIG_SYSTEM_TRUSTED_KEYS': '"' + lock['stock_module_trust']['config_path'] + '"',
@@ -379,6 +381,8 @@ def verify(repo, work, out):
         fail('GET_INFO disassembly was not captured')
     status = {
         'full_source_build_completed': True,
+        'erofs_oem_margin_patch_applied': True,
+        'erofs_linked_evidence': json.loads((out / 'reports/erofs-linked-evidence.json').read_text()),
         'genuine_builtin': True,
         'initcall_evidence': initcalls,
         'sukisu_version_code': 41184,
@@ -396,7 +400,7 @@ def verify(repo, work, out):
         'oem_semantic_equivalence_verified': False,
         'phone_boot_verified': False,
         'flashable_boot_image_generated': False,
-        'status': 'ABI gate passed; diagnostic only' if gate['passed'] else 'REJECTED: stock export CRC gate failed',
+        'status': 'ABI gate passed; EROFS compatibility candidate, phone boot unverified' if gate['passed'] else 'REJECTED: stock export CRC gate failed',
     }
     save(out / 'reports/build-status.json', status)
     names = ('Image', 'vmlinux.gz', 'System.map', 'Module.symvers', 'resolved.config')

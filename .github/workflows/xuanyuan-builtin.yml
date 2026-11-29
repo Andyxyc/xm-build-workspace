@@ -1,8 +1,8 @@
-name: Compile genuine SukiSU41184 Built-in ACK diagnostic
+name: Compile SukiSU41184 Built-in with xuanyuan EROFS fix
 on:
   workflow_dispatch:
   push:
-    branches: [xuanyuan-builtin-41184-20261129-8a2550]
+    branches: [xuanyuan-erofs-41184-20261129-549e3866]
     paths:
       - ci/builtin/**
       - .github/workflows/xuanyuan-builtin.yml
@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           bash -n ci/builtin/build.sh
-          python3 -m py_compile ci/builtin/support.py
+          python3 -m py_compile ci/builtin/support.py ci/builtin/erofs_guard.py
           bash ci/builtin/build.sh --check-inputs
       - name: Compile full kernel and enforce stock export CRC gate
         run: |
@@ -47,7 +47,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: xuanyuan-SukiSU41184-Builtin-ACK-diagnostic
+          name: xuanyuan-SukiSU41184-Builtin-EROFS-OEM-margin
           path: artifacts/builtin/
           if-no-files-found: warn
           compression-level: 1

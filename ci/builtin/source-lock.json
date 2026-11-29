@@ -1,5 +1,5 @@
 {
-  "schema": 2,
+  "schema": 3,
   "common_commit": "cfe96e1b603c6dbc4e916e54e30ef4b984326e0a",
   "sukisu_commit": "ffb4837561e5a9d723b77199b130adf864da1b9d",
   "ddk_image": "ghcr.io/ylarod/ddk-min:android15-6.6-20260828@sha256:51159bc935c75a282fc65bc87e02f16bd098d1cdf55dc558c4fdd0fcf7a132e2",
@@ -11,7 +11,7 @@
   "make_localversion": "-android15-8",
   "stock_exports_count": 9116,
   "reuse_inputs": "ci/lkm/source-lock.json and its pinned gzip inputs/patches",
-  "status": "diagnostic full ACK build; not an OEM source reconstruction or device-verified release",
+  "status": "EROFS OEM-margin compatibility candidate; genuine Built-in ACK build; phone boot unverified",
   "kpm": "Compile CONFIG_KPM=y ABI2 client. Raw Image still requires the previously pinned KernelPatch ABI2 binary patch before packaging.",
   "susfs": "Retain separate previously built SUSFS 2.3 LKM; runtime compatibility needs independent validation.",
   "required_init_boot": "Use exact stock init_boot with genuine Built-in kernel; do not also load previous kernelsu.ko.",
@@ -24,7 +24,8 @@
   ],
   "sha256": {
     "inputs/xuanyuan-stock-module-certs.pem": "704cc9fd333d73313c2bca1b8bc3d71f9bc4948e209e0c99865ab8fae878cf94",
-    "inputs/stock-gki-unprotected-symbols.txt.gz": "d4d5e4ff074345a962bc03c00c7d11ab8643b1c72cc403b46dcf47ea4ce4b000"
+    "inputs/stock-gki-unprotected-symbols.txt.gz": "d4d5e4ff074345a962bc03c00c7d11ab8643b1c72cc403b46dcf47ea4ce4b000",
+    "patches/0001-erofs-restore-xuanyuan-stock-lz4asm-margin.patch": "7782d9e3f1cdb062733afa86fc4c6374b49194879786575d1f290402feadcc8a"
   },
   "stock_module_trust": {
     "config_path": "certs/xuanyuan-stock-module-certs.pem",
@@ -53,5 +54,25 @@
     "packed_sha256": "7fe531a2e91f89282b309a6727bc6ae9456e2940cb37bd87cecfb1b2171642bc",
     "source_list": "android/abi_gki_protected_exports_aarch64",
     "stock_image_offset": "0x10c34a0"
+  },
+  "erofs_oem_margin": {
+    "source_path": "fs/erofs/decompressor.c",
+    "source_before_sha256": "637218926cca01cd082394e422e927270085eb2adc2414abfd6a4e2fee64d3f0",
+    "source_after_sha256": "d9b26f35086449231b9bee51e673d2ecbc7a1b2ebee3fb491928b79d06daf349",
+    "patch": "patches/0001-erofs-restore-xuanyuan-stock-lz4asm-margin.patch",
+    "patch_sha256": "7782d9e3f1cdb062733afa86fc4c6374b49194879786575d1f290402feadcc8a",
+    "parameter": "lz4asm.support",
+    "enabled_value": "1",
+    "shift": 8,
+    "default_margin": 32,
+    "oem_enabled_margin": 65,
+    "provenance": "Recovered from exact stock f72a02f47f4b Image and independently confirmed in previously working stock+KPM boot; same-package vendor_boot has lz4asm.support=1",
+    "stock_image_sha256": "7c9ecc459dde9a87c1fd9d8c0227cee1957ac8cde7f9d6cbe9aba4a3cbf6f91d",
+    "stock_vendor_boot_sha256": "cd0f8ec8261e27ea6960297cc91f043abe9c78a48bb047396bc801420c32c16b",
+    "related_public_report": "https://github.com/3aTup0k/android_kernel_qcom_sm8750/blob/aa8de852fedce7f7e9c503ec58ddf68bdc089bf5/apex-patches/README.md",
+    "related_public_fix_commit": "ca252d6aebd304863029e7a9d52a77e5a79ecaca",
+    "donor_constant_used": false,
+    "license": "GPL-2.0-only",
+    "phone_boot_verified": false
   }
 }

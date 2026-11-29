@@ -1,0 +1,48 @@
+diff --git a/fs/erofs/decompressor.c b/fs/erofs/decompressor.c
+index c6fa905494c86153988ecd5511dd5644a5e15072..0bce215fb936edb071b0ec4f83fb9ef59d9ae04a 100644
+--- a/fs/erofs/decompressor.c
++++ b/fs/erofs/decompressor.c
+@@ -4,7 +4,9 @@
+  *             https://www.huawei.com/
+  */
+ #include "compress.h"
++#include <linux/init.h>
+ #include <linux/module.h>
++#include <linux/string.h>
+ #include <linux/lz4.h>
+ #include <trace/hooks/lz4_decompress.h>
+ 
+@@ -13,9 +15,21 @@
+ #endif
+ 
+ #define LZ4_MAX_DISTANCE_PAGES	(DIV_ROUND_UP(LZ4_DISTANCE_MAX, PAGE_SIZE) + 1)
+-#ifndef LZ4_DECOMPRESS_INPLACE_MARGIN
+-#define LZ4_DECOMPRESS_INPLACE_MARGIN(srcsize)  (((srcsize) >> 8) + 32)
+-#endif
++/* Stock xuanyuan f72a02f47f4b uses extra headroom with its LZ4 accelerator. */
++static bool inplace_margin;
++
++static int __init z_erofs_get_lz4_decompress_inplace_margin(char *str)
++{
++	if (!str)
++		return 0;
++	if (!strcmp(str, "1"))
++		inplace_margin = true;
++	return 0;
++}
++early_param("lz4asm.support", z_erofs_get_lz4_decompress_inplace_margin);
++
++#define Z_EROFS_LZ4_DECOMPRESS_INPLACE_MARGIN(srcsize) \
++	(((srcsize) >> 8) + (inplace_margin ? 65U : 32U))
+ 
+ struct z_erofs_lz4_decompress_ctx {
+ 	struct z_erofs_decompress_req *rq;
+@@ -135,7 +149,7 @@
+ 	if (rq->inplace_io) {
+ 		omargin = PAGE_ALIGN(ctx->oend) - ctx->oend;
+ 		if (rq->partial_decoding || !may_inplace ||
+-		    omargin < LZ4_DECOMPRESS_INPLACE_MARGIN(rq->inputsize))
++		    omargin < Z_EROFS_LZ4_DECOMPRESS_INPLACE_MARGIN(rq->inputsize))
+ 			goto docopy;
+ 
+ 		for (i = 0; i < ctx->inpages; ++i)

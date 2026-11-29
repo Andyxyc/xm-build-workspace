@@ -1,0 +1,46 @@
+Xiaomi 15 Ultra / xuanyuan: EROFS LZ4 OEM margin restoration
+
+Target: OS4.0.4.0.XOACNXM, Android 17 user space, android15-6.6 KMI generation 8,
+4 KiB pages. The ACK source remains 6.6.118 at
+cfe96e1b603c6dbc4e916e54e30ef4b984326e0a. SukiSU remains 41184 at
+ffb4837561e5a9d723b77199b130adf864da1b9d, with CONFIG_KSU=y.
+
+Observed compatibility gap
+The exact stock f72a02f47f4b Image registers early_param("lz4asm.support", ...).
+The same OTA vendor_boot command line contains lz4asm.support=1. The stock
+handler enables a BSS boolean only when the parameter equals "1", preserving
+its existing value otherwise. EROFS computes the overlap margin as
+(input_size >> 8) + 65 when enabled, or +32 by default. The previously failing
+Built-in ACK image had the constant +32 and no such early parameter handler.
+The previously working stock+KPM boot retains the stock function byte for byte.
+
+Related public source research
+https://github.com/3aTup0k/android_kernel_qcom_sm8750/blob/aa8de852fedce7f7e9c503ec58ddf68bdc089bf5/apex-patches/README.md
+https://github.com/3aTup0k/android_kernel_qcom_sm8750/commit/ca252d6aebd304863029e7a9d52a77e5a79ecaca
+The maintainer reports that an EROFS/LZ4 overlap fix addresses HyperOS4 startup
+failure on another SM8750 Xiaomi device. Its forced-copy / later >>6 approach
+is not imported. The precise constants and parameter behavior used here were
+recovered independently from this xuanyuan baseline. No unrelated donor
+security, KMI, scheduler, or tuning changes are included.
+
+Patch scope and licensing
+Only fs/erofs/decompressor.c changes. The original GPL-2.0-only SPDX designation
+is retained. The vendor hook signature, rq->inplace_io flag, overlap mapping,
+copy buffer ownership and cleanup paths remain unchanged. The null-parameter
+guard safely returns without changing state.
+
+Validation
+The build pins both the unmodified source SHA-256 and patched source SHA-256,
+records the real compile command and object, validates the early registration
+inside the linked Image, retains linked disassembly, and requires built-in
+EROFS. The previous 9116 stock export CRC, GKI access policy and stock public
+module certificate checks remain mandatory. A separate post-build instruction
+audit must verify the effective 32/65 calculation and parameter branches.
+
+Limits
+This is a source-built compatibility candidate, not an exact reproduction of
+the complete OEM source. The five OEM implementation gaps remain recorded in
+source-lock.json. A successful build and static binary checks do not prove
+phone boot, filesystem integrity under load, or runtime SUSFS functionality.
+Use the exact stock init_boot with the genuine Built-in kernel, and retain
+the previously working stock+KPM boot and SukiSU LKM init_boot as a rollback pair.

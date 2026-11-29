@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Genuine CONFIG_KSU=y ACK diagnostic. No DDK modpost/version-check bypass.
+# Genuine CONFIG_KSU=y ACK build with the exact xuanyuan EROFS LZ4 margin behavior.
 set -Eeuo pipefail
 trap 'rc=$?; printf "Built-in build failed at line %s (exit %s).\n" "$LINENO" "$rc" >&2; exit "$rc"' ERR
 recipe=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
@@ -48,6 +48,7 @@ for patch_name in 0001-pin-main-version.patch 0002-mount-hide-default-off.patch;
   git -C "$work/SukiSU" apply --check "$repo/ci/lkm/patches/$patch_name"
   git -C "$work/SukiSU" apply "$repo/ci/lkm/patches/$patch_name"
 done
+python3 "$recipe/erofs_guard.py" apply "$repo" "$work" "$out"
 python3 "$recipe/support.py" prepare "$repo" "$work" "$out"
 build_dir="$work/out"
 make_args=(-C "$work/common" O="$build_dir" ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1)
@@ -67,6 +68,10 @@ cp -- "$build_dir/arch/arm64/boot/Image" "$out/Image"
 cp -- "$build_dir/System.map" "$build_dir/Module.symvers" "$out/"
 cp -- "$build_dir/.config" "$out/resolved.config"
 cp -- "$build_dir/include/generated/utsrelease.h" "$out/reports/utsrelease.h"
+cp -- "$build_dir/fs/erofs/decompressor.o" "$out/reports/erofs-decompressor.o"
+cp -- "$build_dir/fs/erofs/.decompressor.o.cmd" "$out/reports/erofs-decompressor-command.txt"
+llvm-objdump -dr "$build_dir/fs/erofs/decompressor.o" > "$out/reports/erofs-object-disassembly.txt"
+llvm-objdump --disassemble-symbols=z_erofs_lz4_decompress,z_erofs_get_lz4_decompress_inplace_margin "$build_dir/vmlinux" > "$out/reports/erofs-linked-disassembly.txt"
 cp -- "$build_dir/drivers/kernelsu/core/.init.o.cmd" "$out/reports/kernelsu-init-command.txt"
 cp -- "$build_dir/drivers/kernelsu/supercall/.dispatch.o.cmd" "$out/reports/kernelsu-dispatch-command.txt"
 cp -- "$build_dir/drivers/kernelsu/core/init.o" "$out/reports/kernelsu-init.o"
@@ -82,4 +87,5 @@ llvm-objdump --disassemble-symbols=do_get_info "$build_dir/drivers/kernelsu/supe
 git -C "$work/common" diff --binary > "$out/reports/common-integration.patch"
 git -C "$work/SukiSU" diff --binary > "$out/reports/sukisu-patches.patch"
 python3 "$recipe/support.py" archive "$repo" "$work" "$out"
+python3 "$recipe/erofs_guard.py" verify "$repo" "$work" "$out"
 python3 "$recipe/support.py" verify "$repo" "$work" "$out"

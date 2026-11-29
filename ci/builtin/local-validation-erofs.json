@@ -1,0 +1,13 @@
+{
+  "scope": "EROFS-only recipe change, validation before remote full compilation",
+  "bash_syntax": true,
+  "python_syntax": true,
+  "immutable_inputs_and_9116_stock_exports": true,
+  "patch_apply_and_postimage_hash": true,
+  "repeated_apply_rejected": true,
+  "wrong_preimage_rejected": true,
+  "chinese_and_space_temporary_path_checked": true,
+  "original_init_setup_layout_checked_in_existing_image": true,
+  "full_kernel_compiled": false,
+  "phone_boot_verified": false
+}
