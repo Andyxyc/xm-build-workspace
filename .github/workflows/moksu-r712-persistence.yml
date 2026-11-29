@@ -1,0 +1,96 @@
+name: moksu R7.12 persistent activation and hidden state
+on:
+  push:
+    branches: [moksu-ksu32741-r712-20261129]
+    paths: ['moksu/r712/**', '.github/workflows/moksu-r712-persistence.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: moksu-r712-persistence-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    name: Build and test R7.12 with preserved CI32741 core
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: config, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          repository: tiann/KernelSU
+          ref: 339c2ac700e71ed2f33067dab137fc5a74b56725
+          fetch-depth: 0
+          path: source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: moksu-r711-tested-complete-unsigned
+          path: baseline
+          run-id: 46243438086
+          github-token: ${{ github.token }}
+      - name: Restore exact R7.11 baseline and apply bounded R7.12 patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out/logs/android
+          python3 -m py_compile config/moksu/r712/prepare.py config/moksu/r712/package.py
+          python3 config/moksu/r712/prepare.py source config baseline out 2>&1 | tee out/logs/source-R712.log
+          tar --exclude=.git --exclude=__pycache__ --exclude='*.pyc' -czf out/moksu-r712-source.tar.gz -C source .
+          git -C config archive --format=tar HEAD moksu .github | gzip > out/moksu-r712-build-config.tar.gz
+          git -C config rev-parse HEAD > out/build-config-commit.txt
+          sha256sum out/moksu-r712-source.tar.gz out/moksu-r712-build-config.tar.gz > out/source-sha256.txt
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '21', cache: gradle}
+      - uses: android-actions/setup-android@v3
+        with: {packages: platform-tools, cmdline-tools-version: 16111833, log-accepted-android-sdk-licenses: false}
+      - name: Install pinned Android build tools
+        run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;29.0.14206865'
+      - name: Compile manager and run all mok regression tests
+        shell: bash
+        working-directory: source/manager
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :app:assembleRelease :app:testReleaseUnitTest --tests 'me.weishu.kernelsu.mok.*' -PKSU_NAME=moksu -PKSU_PACKAGE_NAME=com.moksu.manager -PKSU_VERSION_NAME=3.3.1-CI32741-R7.12 -PKSU_VERSION_CODE=32742 -PMOKSU_APP_INFO_MODE=unified 2>&1 | tee "$GITHUB_WORKSPACE/out/logs/android/gradle-R712.log"
+          python3 - <<'PY'
+          import os,shutil
+          from pathlib import Path
+          destination=Path(os.environ['GITHUB_WORKSPACE'])/'android'
+          destination.mkdir(exist_ok=True)
+          apks=list(Path('app/build/outputs/apk/release').glob('*.apk'))
+          assert len(apks)==1,apks
+          shutil.copy2(apks[0],destination/'manager-raw-unsigned.apk')
+          shutil.copytree('app/build/test-results/testReleaseUnitTest',destination/'unit-test-results')
+          PY
+      - name: Reuse verified native payloads and assemble unsigned delivery
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out/lib64
+          python3 config/moksu/r712/package.py
+          BT="$ANDROID_HOME/build-tools/37.0.0"
+          "$BT/zipalign" -p -f 4 out/merged-unaligned.apk out/moksu-KSU32741-R7.12-UNSIGNED.apk
+          "$BT/zipalign" -c -v 4 out/moksu-KSU32741-R7.12-UNSIGNED.apk > out/alignment-report.txt
+          "$BT/aapt" dump badging out/moksu-KSU32741-R7.12-UNSIGNED.apk > out/apk-badging.txt
+          "$BT/aapt" dump permissions out/moksu-KSU32741-R7.12-UNSIGNED.apk > out/permissions.txt
+          grep -q "name='com.moksu.manager' versionCode='32742' versionName='3.3.1-CI32741-R7.12'" out/apk-badging.txt
+          grep -q "application-label:'moksu'" out/apk-badging.txt
+          cmp baseline/permissions.txt out/permissions.txt
+          cp "$BT/lib/apksigner.jar" "$BT/zipalign" "$BT/aapt" out/
+          cp "$BT/lib64/libc++.so" out/lib64/
+          sha256sum out/moksu-KSU32741-R7.12-UNSIGNED.apk > out/unsigned-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: moksu-r712-tested-complete-unsigned, path: out/, retention-days: 30, if-no-files-found: error}
+      - name: Preserve diagnostics if any required step fails
+        if: failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out/failure-tests
+          if [[ -d source/manager/app/build/test-results/testReleaseUnitTest ]]; then
+            cp -a source/manager/app/build/test-results/testReleaseUnitTest/. out/failure-tests/
+          fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: {name: moksu-r712-failure-diagnostics, path: out/, retention-days: 30, if-no-files-found: warn}

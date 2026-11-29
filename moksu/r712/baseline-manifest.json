@@ -1,0 +1,346 @@
+{
+  "schema": 1,
+  "repository": "Andyxyc/xm-build-workspace",
+  "run_id": 46243438086,
+  "artifact_name": "moksu-r711-tested-complete-unsigned",
+  "artifact_id": 15303675176,
+  "artifact_zip_sha256": "342aef35bb1dacb1f6d1a5c5bf48dbc9e847eca8dea80e49102780a9195cb1dd",
+  "files": {
+    "R710-input-checks.json": {
+      "sha256": "524bdf4682869250d8dc0dd49462ad2298f95f2936aa66182ea4212935b0be83",
+      "size_bytes": 2945
+    },
+    "R711-baseline-check.json": {
+      "sha256": "ff0386220bb5643f9445495de428d0cea1a2851894498c997ed74726d8d81c04",
+      "size_bytes": 895
+    },
+    "R711-core-upgrade.json": {
+      "sha256": "003d5ec61bdee2c252c2e6149f513489600350cb8b3ac2071de35f19515d90b8",
+      "size_bytes": 8977
+    },
+    "R711-toolchain-compat.json": {
+      "sha256": "b819b6c84c541dd95771b5d7486426f2da1f96594dd15830d4b576830d789412",
+      "size_bytes": 1596
+    },
+    "aapt": {
+      "sha256": "8cdf40b93e34c5aab518175e9738959f8e104a8f039eda3311f3ef6fb13ae992",
+      "size_bytes": 1784432
+    },
+    "alignment-report.txt": {
+      "sha256": "3f34804ed9686a71ecc7d186003685c2a0061b482810c9d1d137faa7f3d7d175",
+      "size_bytes": 14553
+    },
+    "apk-badging.txt": {
+      "sha256": "4eac8c4c969b757736d7998ea439a644a38d07de09d0dcde06ddf2c7f624bf10",
+      "size_bytes": 4501
+    },
+    "apksigner.jar": {
+      "sha256": "2defad215d7ff52968a409cde528cdaef7918b115e276b8e3378ca7a178e4180",
+      "size_bytes": 1181416
+    },
+    "build-config-commit.txt": {
+      "sha256": "22301a9476084ed65d8a2ea3d3e8e81fb1a7ef409ce7d1b97f510cb8e948c7bf",
+      "size_bytes": 41
+    },
+    "embedded-build-inputs.json": {
+      "sha256": "bc1219662838c68c83045dd07556c2a95b609f3aa5ceab326738d7144264eb0b",
+      "size_bytes": 3282
+    },
+    "embedded-web-validation.json": {
+      "sha256": "3b17e5585ce073d5819f16b5fcc164c0345acd16f41ebfbc0c9ffda4bae07cbb",
+      "size_bytes": 841
+    },
+    "final-build-config-commit.txt": {
+      "sha256": "22301a9476084ed65d8a2ea3d3e8e81fb1a7ef409ce7d1b97f510cb8e948c7bf",
+      "size_bytes": 41
+    },
+    "kernel-modules.json": {
+      "sha256": "2357f646676602449a6d26d1dd222d09b83a67320f40592f9081b88dd0d41631",
+      "size_bytes": 2735
+    },
+    "lib64/libc++.so": {
+      "sha256": "9d4c9036e8eca07cb7cf161128c362e8e5550ede7cd7f99078d559c14a5fdf9a",
+      "size_bytes": 1545448
+    },
+    "lint-compat-hashes.json": {
+      "sha256": "afae47ddb9ca8ad459ec2e230d852fc740fe904bfc658edbed42304ee946b3c4",
+      "size_bytes": 930
+    },
+    "logs/android/gradle-R711.log": {
+      "sha256": "90d2a96855e91f508e9fa4efe8ed0d7ee29c58c6cc67762abc3426085239e03e",
+      "size_bytes": 11264
+    },
+    "logs/input/cargo-fmt-R711.log": {
+      "sha256": "d9c8ad25e92cb24c369332fb1ee5e118b25dfb4fc9f739ceeaac7712d1b60a75",
+      "size_bytes": 96900
+    },
+    "logs/input/cargo-ndk-check-R711.log": {
+      "sha256": "244b85797c6e5988b9a73151716fff6e648f22e6cbb3cb28d46de3589d826f0f",
+      "size_bytes": 9387
+    },
+    "logs/input/cargo-ndk-clippy-R711.log": {
+      "sha256": "9f59ee6d0bb722d3193c6a98e33f8911df0f38b714a1f9c7a05255b762d5ec4f",
+      "size_bytes": 10427
+    },
+    "logs/input/cargo-ndk-version.log": {
+      "sha256": "5f042adc0f0b7b69fe1a626abd968cfb28aed6c5fa48ddafd7fc46cca6659aba",
+      "size_bytes": 16
+    },
+    "logs/input/native-R711.log": {
+      "sha256": "46f47d944e1c871fe1cdbcd60473cec74856251d4ef374343906dd33fc92e0a0",
+      "size_bytes": 25521
+    },
+    "logs/input/source-compat-R711.log": {
+      "sha256": "b5e9fd8b140f4eb53f8c7b95f397af77b9ace5b2d546d8931ba5cfd045147911",
+      "size_bytes": 61
+    },
+    "logs/input/source-upgrade.log": {
+      "sha256": "febaf4e1992b7f7e37ed10b0e80deb3fc98c80bf14b0fdcda78fa5855f93d6c7",
+      "size_bytes": 9374
+    },
+    "logs/kernel/android12-5.10-source-restore.json": {
+      "sha256": "69ac53a29c3b5ca81b6b346fc61dda018702b40cdbbf0d4e433572e39e878f77",
+      "size_bytes": 286
+    },
+    "logs/kernel/android12-5.10.log": {
+      "sha256": "213d48968e7f93d8a1a091a2bc8801f5ae9412efc9b59be89a863647e7ffe49d",
+      "size_bytes": 55683
+    },
+    "logs/kernel/android13-5.10-source-restore.json": {
+      "sha256": "69ac53a29c3b5ca81b6b346fc61dda018702b40cdbbf0d4e433572e39e878f77",
+      "size_bytes": 286
+    },
+    "logs/kernel/android13-5.10.log": {
+      "sha256": "4a554cb97abc93191196c0839a6888f81a3b3d01ccdc12aaa20b55186ba60b15",
+      "size_bytes": 58121
+    },
+    "logs/kernel/android13-5.15-source-restore.json": {
+      "sha256": "69ac53a29c3b5ca81b6b346fc61dda018702b40cdbbf0d4e433572e39e878f77",
+      "size_bytes": 286
+    },
+    "logs/kernel/android13-5.15.log": {
+      "sha256": "1bd24bb23c9bd115e50441d2f99d013ef257f874f6fa95761dc7f29e0fb352fa",
+      "size_bytes": 59608
+    },
+    "logs/kernel/android14-5.15-source-restore.json": {
+      "sha256": "69ac53a29c3b5ca81b6b346fc61dda018702b40cdbbf0d4e433572e39e878f77",
+      "size_bytes": 286
+    },
+    "logs/kernel/android14-5.15.log": {
+      "sha256": "b9dd077005a044586af96cc03967aa485545b5cffce056be1cd25f96a71d9ce1",
+      "size_bytes": 59566
+    },
+    "logs/kernel/android14-6.1-source-restore.json": {
+      "sha256": "69ac53a29c3b5ca81b6b346fc61dda018702b40cdbbf0d4e433572e39e878f77",
+      "size_bytes": 286
+    },
+    "logs/kernel/android14-6.1.log": {
+      "sha256": "0b4cf970d7cef255a67de04cf69736880bdac431beda558996d60961b6e72962",
+      "size_bytes": 68796
+    },
+    "logs/kernel/android15-6.6-source-restore.json": {
+      "sha256": "69ac53a29c3b5ca81b6b346fc61dda018702b40cdbbf0d4e433572e39e878f77",
+      "size_bytes": 286
+    },
+    "logs/kernel/android15-6.6.log": {
+      "sha256": "6167fb8d353edcb1e42999c9d908b710b0c6c6a8824a93365efebb6f3894771f",
+      "size_bytes": 68934
+    },
+    "logs/kernel/android16-6.12-source-restore.json": {
+      "sha256": "69ac53a29c3b5ca81b6b346fc61dda018702b40cdbbf0d4e433572e39e878f77",
+      "size_bytes": 286
+    },
+    "logs/kernel/android16-6.12.log": {
+      "sha256": "7a35244339b5ef26d1ec17ba950d3e0c259ccb0f29af94731f2df205e0e465c1",
+      "size_bytes": 69952
+    },
+    "logs/kernel/android17-6.18-source-restore.json": {
+      "sha256": "69ac53a29c3b5ca81b6b346fc61dda018702b40cdbbf0d4e433572e39e878f77",
+      "size_bytes": 286
+    },
+    "logs/kernel/android17-6.18.log": {
+      "sha256": "76ad7b2ca9a2e1aa4acca7afa557c7d58f86ff4d56dfbb17885af62bb93c56fe",
+      "size_bytes": 66175
+    },
+    "logs/native/cargo-fmt-R711.log": {
+      "sha256": "d9c8ad25e92cb24c369332fb1ee5e118b25dfb4fc9f739ceeaac7712d1b60a75",
+      "size_bytes": 96900
+    },
+    "logs/native/cargo-ndk-check-R711.log": {
+      "sha256": "244b85797c6e5988b9a73151716fff6e648f22e6cbb3cb28d46de3589d826f0f",
+      "size_bytes": 9387
+    },
+    "logs/native/cargo-ndk-clippy-R711.log": {
+      "sha256": "9f59ee6d0bb722d3193c6a98e33f8911df0f38b714a1f9c7a05255b762d5ec4f",
+      "size_bytes": 10427
+    },
+    "logs/native/cargo-ndk-version.log": {
+      "sha256": "5f042adc0f0b7b69fe1a626abd968cfb28aed6c5fa48ddafd7fc46cca6659aba",
+      "size_bytes": 16
+    },
+    "logs/native/native-R711.log": {
+      "sha256": "46f47d944e1c871fe1cdbcd60473cec74856251d4ef374343906dd33fc92e0a0",
+      "size_bytes": 25521
+    },
+    "logs/native/source-compat-R711.log": {
+      "sha256": "b5e9fd8b140f4eb53f8c7b95f397af77b9ace5b2d546d8931ba5cfd045147911",
+      "size_bytes": 61
+    },
+    "logs/native/source-upgrade.log": {
+      "sha256": "febaf4e1992b7f7e37ed10b0e80deb3fc98c80bf14b0fdcda78fa5855f93d6c7",
+      "size_bytes": 9374
+    },
+    "manager-source-verification.json": {
+      "sha256": "69ac53a29c3b5ca81b6b346fc61dda018702b40cdbbf0d4e433572e39e878f77",
+      "size_bytes": 286
+    },
+    "merged-unaligned.apk": {
+      "sha256": "79b5d067560695a194909268580ddaf204223437b5e1076766bc279935b82313",
+      "size_bytes": 11927817
+    },
+    "moksu-KSU32741-R7.11-UNSIGNED.apk": {
+      "sha256": "7fa94d91ff1b536976b6c7282d499163594d79b525563a9b19723b7ab2e2642c",
+      "size_bytes": 11927821
+    },
+    "moksu-r711-build-config.tar.gz": {
+      "sha256": "071ce56f64063724cff83ea9d9f78a72af7bdd13f1350783d26c81db78a983d4",
+      "size_bytes": 314599
+    },
+    "moksu-r711-source-build-config.tar.gz": {
+      "sha256": "e2593d176fd0a4e31618a2c5fbc94e8599392abfc5b189e27275698b7f059b8a",
+      "size_bytes": 305829
+    },
+    "moksu-r711-source.tar.gz": {
+      "sha256": "6517fe937c4207e6f74c1d69e2c6f8c1180c5a0c5eb70400ef5b43a35b04007f",
+      "size_bytes": 4616548
+    },
+    "native/aarch64-linux-android/ksuinit": {
+      "sha256": "1cf1569a0e464582759367d7bd0ed1b71341d7f5ab99e0b468051747cac356a2",
+      "size_bytes": 608096
+    },
+    "native/x86_64-linux-android/ksuinit": {
+      "sha256": "3fae72f03f946c6b9b3d0d8abe422470fe79d7531881ac792be9e4f33b94d33f",
+      "size_bytes": 664312
+    },
+    "native-sha256.json": {
+      "sha256": "f4a2a647def99e993aab1579b3e5e51ea4f71549f941c3fba8fed3fec1cc1c2a",
+      "size_bytes": 196
+    },
+    "native-source-restore.json": {
+      "sha256": "69ac53a29c3b5ca81b6b346fc61dda018702b40cdbbf0d4e433572e39e878f77",
+      "size_bytes": 286
+    },
+    "native-validation.json": {
+      "sha256": "c8ea7aeaaa05f4542126a123296a56e9ff6171e8ee16c1449571cd36125675ea",
+      "size_bytes": 792
+    },
+    "package-verification.json": {
+      "sha256": "64934bce245513936c6a9fcbb1bfec04139806623f433a9288bddbba2184d7b9",
+      "size_bytes": 383
+    },
+    "permissions.txt": {
+      "sha256": "ee939846e52c9dd269f1c68dc8881a5ecacac72c598990225b0bd4fbc1f14040",
+      "size_bytes": 678
+    },
+    "raw-kmi/aarch64/android12-5.10_kernelsu.ko": {
+      "sha256": "2077a8610f473d385c6877e84e9da00f7f8cb1b44ad47cd38b73acb3c00edbda",
+      "size_bytes": 434848
+    },
+    "raw-kmi/aarch64/android13-5.10_kernelsu.ko": {
+      "sha256": "aa017eab894519fadd10940371f2b37da4439dc00fd1daeec6111ed557cfdac8",
+      "size_bytes": 427648
+    },
+    "raw-kmi/aarch64/android13-5.15_kernelsu.ko": {
+      "sha256": "0656be7b1455583cc9ac55aa75058848caa183268499401bd6fbc0a8103a5bac",
+      "size_bytes": 458904
+    },
+    "raw-kmi/aarch64/android14-5.15_kernelsu.ko": {
+      "sha256": "de1687d4b6aa730530debfc9f8d8247c1e8b820204e35d4eb6b2d3e678f5de86",
+      "size_bytes": 566856
+    },
+    "raw-kmi/aarch64/android14-6.1_kernelsu.ko": {
+      "sha256": "037aba1e47c10e71218a2c197b3d98e5ad7811c3ca994b12d52aacfa2544d57a",
+      "size_bytes": 469632
+    },
+    "raw-kmi/aarch64/android15-6.6_kernelsu.ko": {
+      "sha256": "57b3adfbf25817323cbc15b882148d79277f711f3900cc4adf01d14028441683",
+      "size_bytes": 378744
+    },
+    "raw-kmi/aarch64/android16-6.12_kernelsu.ko": {
+      "sha256": "fcb0cf5f0aa6af01fd7c73f229c0e53915b01ee86aa746060bf80da8fa37898f",
+      "size_bytes": 459664
+    },
+    "raw-kmi/aarch64/android17-6.18_kernelsu.ko": {
+      "sha256": "cd60e1922ed62980d499b5a994a1c83ba2da26451daef02f68c805cda97a5d3a",
+      "size_bytes": 425816
+    },
+    "raw-kmi/x86_64/android12-5.10_kernelsu.ko": {
+      "sha256": "d0138c1522a0398260be42816d9070cbfb7c14dd7bf604efffed0f332ff63a78",
+      "size_bytes": 254240
+    },
+    "raw-kmi/x86_64/android13-5.10_kernelsu.ko": {
+      "sha256": "ef751af92d358fddd37408a14537ec10db3966b54c7bd61053de7c6dadf65781",
+      "size_bytes": 260912
+    },
+    "raw-kmi/x86_64/android13-5.15_kernelsu.ko": {
+      "sha256": "bf18a6bd484e6442324a42284340bfe49a702d3c6f60a15ec59ac69c9c088794",
+      "size_bytes": 260488
+    },
+    "raw-kmi/x86_64/android14-5.15_kernelsu.ko": {
+      "sha256": "8a7d6e97f12130f61620a4b30504550181c62a3756e6eb9cd165899ec1e8f42a",
+      "size_bytes": 282256
+    },
+    "raw-kmi/x86_64/android14-6.1_kernelsu.ko": {
+      "sha256": "77e9fa25f1c8abbbfc2efcb5d6d17fdabaaa898cbdcf4c07fc3fb4517d1ba4b6",
+      "size_bytes": 298536
+    },
+    "raw-kmi/x86_64/android15-6.6_kernelsu.ko": {
+      "sha256": "19fb4374bc0b8b6ae4774a5d082de8c3de99f546fe0763275c956c3fe5e47dbb",
+      "size_bytes": 382336
+    },
+    "raw-kmi/x86_64/android16-6.12_kernelsu.ko": {
+      "sha256": "12fce6fd8e2302faec409b10ca1327a2a7324a1d3407037cb5a971f139333584",
+      "size_bytes": 405928
+    },
+    "raw-kmi/x86_64/android17-6.18_kernelsu.ko": {
+      "sha256": "869317023f5765bb57065206a54fc529d24dc383a8adce95c5b03ff2b0969e2a",
+      "size_bytes": 485440
+    },
+    "revalidation-provenance.json": {
+      "sha256": "39b053d7843d05517bfdea0c618f2396fc1e3ba16f763f04e1eb62152ba50bed",
+      "size_bytes": 2805
+    },
+    "revalidation-source-restore.json": {
+      "sha256": "69ac53a29c3b5ca81b6b346fc61dda018702b40cdbbf0d4e433572e39e878f77",
+      "size_bytes": 286
+    },
+    "rust-lint-compat.patch": {
+      "sha256": "97dffccdc6c17ecab633b03493352058243cf61f642dd15683f678a7eb78456b",
+      "size_bytes": 9847
+    },
+    "source-build-config-commit.txt": {
+      "sha256": "5569f5e1419803dfba8a93c3feb6854b9a74539f321d0d87c37a6a55bef00668",
+      "size_bytes": 41
+    },
+    "unit-test-results/TEST-me.weishu.kernelsu.mok.MokInputPresentationTest.xml": {
+      "sha256": "a4c0dc3c99afcf43ff620c4bf64d02fe4a7bc3204adb1b963af0f8f612fcfdca",
+      "size_bytes": 1908
+    },
+    "unit-test-results/binary/output-events.bin": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    "unit-test-results/binary/results-generic.bin": {
+      "sha256": "7d5d60c3e826ddd46bb006000e5062de4d1567c24a583c3d8b463cc8295261c6",
+      "size_bytes": 1571
+    },
+    "unsigned-sha256.txt": {
+      "sha256": "c84d16ee5d76c92aeffa1f1c58423aea541ca78c86bbd2610e4b80ef03f1dab7",
+      "size_bytes": 104
+    },
+    "zipalign": {
+      "sha256": "0859ed6e59d3ded7519cd6e6409c0d9ce914af0e09dadc2dce7965ee2e991852",
+      "size_bytes": 256480
+    }
+  }
+}

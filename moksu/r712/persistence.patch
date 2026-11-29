@@ -1,0 +1,1423 @@
+diff --git a/manager/app/src/main/java/me/weishu/kernelsu/mok/ActivationCore.java b/manager/app/src/main/java/me/weishu/kernelsu/mok/ActivationCore.java
+--- a/manager/app/src/main/java/me/weishu/kernelsu/mok/ActivationCore.java
++++ b/manager/app/src/main/java/me/weishu/kernelsu/mok/ActivationCore.java
+@@ -45,6 +45,11 @@
+             found |= MessageDigest.isEqual(digest, unhex(expected));
+         }
+         return found;
++    }
++
++    static boolean isAllowedDigest(String digest) {
++        byte[] bytes = unhex(digest);
++        return bytes != null && isAllowed(bytes);
+     }
+ 
+     public static String makeProof(String digest, SecretKey installationKey, String packageName)
+diff --git a/manager/app/src/main/java/me/weishu/kernelsu/mok/ActivationPersistenceCore.java b/manager/app/src/main/java/me/weishu/kernelsu/mok/ActivationPersistenceCore.java
+new file mode 100644
+--- /dev/null
++++ b/manager/app/src/main/java/me/weishu/kernelsu/mok/ActivationPersistenceCore.java
+@@ -0,0 +1,61 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++package me.weishu.kernelsu.mok;
++
++/** Reinstall receipt policy. The caller must supply a verified, root-private store. */
++public final class ActivationPersistenceCore {
++    private static final String HEADER = "MOKSU-ACTIVATION-V1";
++    private static final String PACKAGE = "com.moksu.manager";
++
++    public interface LocalState {
++        String verifiedDigest() throws Exception;
++        boolean saveDigest(String digest) throws Exception;
++    }
++
++    public interface RootStore {
++        String read() throws Exception;
++        boolean write(String receipt) throws Exception;
++    }
++
++    private ActivationPersistenceCore() {}
++
++    public static String encode(String packageName, int userId, String digest) {
++        if (!PACKAGE.equals(packageName) || userId < 0 || userId > 21474
++                || digest == null || !digest.matches("[0-9a-f]{64}")
++                || !ActivationCore.isAllowedDigest(digest)) return null;
++        return HEADER + "\n" + packageName + "\n" + userId + "\n" + digest + "\n";
++    }
++
++    public static String decode(String packageName, int userId, String receipt) {
++        if (receipt == null || receipt.length() > 256) return null;
++        String[] fields = receipt.split("\n", -1);
++        if (fields.length != 5 || !HEADER.equals(fields[0]) || !fields[4].isEmpty()) return null;
++        String canonical = encode(packageName, userId, fields[3]);
++        return receipt.equals(canonical) ? fields[3] : null;
++    }
++
++    public static boolean persist(String packageName, int userId, LocalState local, RootStore root) {
++        try {
++            // A preference containing a digest alone never authorizes a persistent receipt.
++            String receipt = encode(packageName, userId, local.verifiedDigest());
++            if (receipt == null) return false;
++            if (receipt.equals(root.read())) return true;
++            // A failed write is a failure even if an older file happens to be readable.
++            return root.write(receipt) && receipt.equals(root.read());
++        } catch (Exception unavailable) {
++            return false;
++        }
++    }
++
++    public static boolean restore(String packageName, int userId, LocalState local, RootStore root) {
++        try {
++            String existing = local.verifiedDigest();
++            if (encode(packageName, userId, existing) != null) return true;
++            String digest = decode(packageName, userId, root.read());
++            if (digest == null || !local.saveDigest(digest)) return false;
++            // The new install must be able to verify its own freshly created local proof.
++            return digest.equals(local.verifiedDigest());
++        } catch (Exception unavailable) {
++            return false;
++        }
++    }
++}
+diff --git a/manager/app/src/main/java/me/weishu/kernelsu/mok/ActivationRootScript.java b/manager/app/src/main/java/me/weishu/kernelsu/mok/ActivationRootScript.java
+new file mode 100644
+--- /dev/null
++++ b/manager/app/src/main/java/me/weishu/kernelsu/mok/ActivationRootScript.java
+@@ -0,0 +1,68 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++package me.weishu.kernelsu.mok;
++
++/** Fixed-path POSIX shell commands; no card text or caller-supplied paths reach the shell. */
++public final class ActivationRootScript {
++    private static final String BASE = "/data/adb/sevenk";
++
++    private ActivationRootScript() {}
++
++    private static String start(int userId, boolean writing) {
++        if (userId < 0 || userId > 21474) throw new IllegalArgumentException("Invalid Android user");
++        String script = "(\n"
++                + "umask 077\n"
++                + "[ \"$(id -u)\" = 0 ] || exit 70\n"
++                + "for p in /data /data/adb " + BASE + "; do [ ! -L \"$p\" ] || exit 71; done\n"
++                + "[ -d /data/adb ] || exit 72\n"
++                + "case \"$(stat -c '%u:%g:%a' /data/adb)\" in 0:0:700|0:0:750|0:0:755) ;; *) exit 73;; esac\n"
++                + "b='" + BASE + "'\n";
++        if (writing) {
++            script += "if [ ! -e \"$b\" ]; then mkdir \"$b\" || [ -d \"$b\" ] || exit 74; fi\n";
++        }
++        script += "[ -d \"$b\" ] && [ ! -L \"$b\" ] || exit 75\n"
++                + "case \"$(stat -c '%u:%g:%a' \"$b\")\" in 0:0:700|0:0:750|0:0:755) ;; *) exit 76;; esac\n"
++                + "d=\"$b/moksu-activation-v1\"\n"
++                + "[ ! -L \"$d\" ] || exit 77\n";
++        if (writing) {
++            script += "if [ ! -e \"$d\" ]; then mkdir \"$d\" || [ -d \"$d\" ] || exit 78; fi\n";
++        }
++        return script
++                + "[ -d \"$d\" ] && [ ! -L \"$d\" ] || exit 79\n"
++                + "[ \"$(stat -c '%u:%g:%a' \"$d\")\" = 0:0:700 ] || exit 80\n"
++                + "f=\"$d/u" + userId + ".receipt\"\n"
++                + "[ ! -L \"$f\" ] || exit 81\n"
++                + "check_file() {\n"
++                + "  [ -f \"$1\" ] && [ ! -L \"$1\" ] || return 1\n"
++                + "  [ \"$(stat -c '%u:%g:%a:%h' \"$1\")\" = 0:0:600:1 ] || return 1\n"
++                + "  n=$(stat -c '%s' \"$1\") || return 1\n"
++                + "  case \"$n\" in ''|*[!0-9]*) return 1;; esac\n"
++                + "  [ \"$n\" -gt 0 ] && [ \"$n\" -le 256 ]\n"
++                + "}\n";
++    }
++
++    public static String read(int userId) {
++        return start(userId, false) + "check_file \"$f\" || exit 82\nbase64 \"$f\"\n)\n";
++    }
++
++    public static String write(int userId, String receipt) {
++        if (ActivationPersistenceCore.decode("com.moksu.manager", userId, receipt) == null) {
++            throw new IllegalArgumentException("Invalid activation receipt");
++        }
++        return start(userId, true)
++                + "if [ -e \"$f\" ]; then check_file \"$f\" || exit 82; fi\n"
++                + "t=$(mktemp \"$d/.receipt.XXXXXX\") || exit 83\n"
++                + "trap '[ -z \"$t\" ] || rm -f \"$t\"' EXIT\n"
++                + "trap 'exit 84' HUP INT TERM\n"
++                + "printf '%s' '" + receipt + "' > \"$t\" || exit 85\n"
++                + "check_file \"$t\" || exit 86\n"
++                + "chcon u:object_r:ksu_file:s0 \"$d\" \"$t\" || exit 87\n"
++                + "fsync \"$t\" || exit 88\n"
++                + "[ ! -L \"$f\" ] || exit 89\n"
++                + "if [ -e \"$f\" ]; then check_file \"$f\" || exit 90; fi\n"
++                + "mv -f \"$t\" \"$f\" || exit 91\n"
++                + "t=\n"
++                + "fsync \"$d\" \"$b\" /data/adb || exit 92\n"
++                + "check_file \"$f\" || exit 93\n"
++                + ")\n";
++    }
++}
+diff --git a/manager/app/src/main/java/me/weishu/kernelsu/mok/MokActivation.java b/manager/app/src/main/java/me/weishu/kernelsu/mok/MokActivation.java
+--- a/manager/app/src/main/java/me/weishu/kernelsu/mok/MokActivation.java
++++ b/manager/app/src/main/java/me/weishu/kernelsu/mok/MokActivation.java
+@@ -5,10 +5,15 @@
+ import android.content.SharedPreferences;
+ import android.os.UserManager;
+ import android.os.Build;
++import android.os.Process;
++import android.os.SystemClock;
+ import android.security.keystore.KeyGenParameterSpec;
+ import android.security.keystore.KeyProperties;
+ import java.security.Key;
+ import java.security.KeyStore;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++import java.util.concurrent.atomic.AtomicBoolean;
+ import javax.crypto.KeyGenerator;
+ import javax.crypto.SecretKey;
+ 
+@@ -16,7 +21,16 @@
+ public final class MokActivation {
+     public static final String PREFS = "mok_activation_v1";
+     private static final String ALIAS = "mok.activation.hmac.v1";
+-    public enum Result { SUCCESS, INVALID_CARD, STORAGE_ERROR }
++    private static final Object ROOT_IO_LOCK = new Object();
++    private static final AtomicBoolean MIGRATING = new AtomicBoolean();
++    private static final ExecutorService MIGRATIONS = Executors.newSingleThreadExecutor(task -> {
++        Thread thread = new Thread(task, "moksu-activation-sync");
++        thread.setDaemon(true);
++        return thread;
++    });
++    private static volatile String persistedDigest;
++    private static volatile long lastAttempt = -30000;
++    public enum Result { SUCCESS, SUCCESS_LOCAL_ONLY, INVALID_CARD, STORAGE_ERROR }
+     private MokActivation() {}
+ 
+     private static Context unlockedContext(Context context) {
+@@ -47,34 +61,122 @@
+         return generator.generateKey();
+     }
+ 
+-    public static synchronized boolean hasAccess(Context context) {
++    private static synchronized String verifiedLocalDigest(Context context) {
+         try {
+             Context unlocked = unlockedContext(context);
+-            if (unlocked == null) return false;
++            if (unlocked == null) return null;
+             SharedPreferences prefs = unlocked.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+             String digest = prefs.getString("verifier", null);
+             String proof = prefs.getString("proof", null);
+-            if (digest == null || proof == null) return false;
+-            return ActivationCore.checkProof(digest, proof, installationKey(false), context.getPackageName());
++            if (digest == null || proof == null) return null;
++            return ActivationCore.checkProof(digest, proof, installationKey(false), context.getPackageName())
++                    ? digest : null;
+         } catch (Exception unavailable) {
+             // Fail closed. Do not destroy an existing proof on a temporary Keystore failure.
++            return null;
++        }
++    }
++
++    /** Local verification only; a root migration never holds up the activity's access check. */
++    public static boolean hasAccess(Context context) {
++        String digest = verifiedLocalDigest(context);
++        if (digest == null) return false;
++        queueMigration(context, digest);
++        return true;
++    }
++
++    private static void queueMigration(Context context, String digest) {
++        long now = SystemClock.elapsedRealtime();
++        if (digest.equals(persistedDigest) || now - lastAttempt < 30000
++                || !MIGRATING.compareAndSet(false, true)) return;
++        Context app = context.getApplicationContext();
++        Context target = app != null ? app : context;
++        lastAttempt = now;
++        try {
++            MIGRATIONS.execute(() -> {
++                try { persistForReinstall(target); }
++                finally { MIGRATING.set(false); }
++            });
++        } catch (RuntimeException unavailable) {
++            MIGRATING.set(false);
++        }
++    }
++
++    private static synchronized boolean saveLocalDigest(Context context, String digest) {
++        try {
++            if (!ActivationCore.isAllowedDigest(digest)) return false;
++            Context unlocked = unlockedContext(context);
++            if (unlocked == null) return false;
++            SecretKey key = installationKey(true);
++            String proof = ActivationCore.makeProof(digest, key, context.getPackageName());
++            boolean committed = unlocked.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
++                    .putString("verifier", digest).putString("proof", proof).commit();
++            return committed && digest.equals(verifiedLocalDigest(context));
++        } catch (Exception unavailable) {
+             return false;
+         }
+     }
+ 
+-    /** Call on an IO dispatcher; successful persistence is verified before returning SUCCESS. */
+-    public static synchronized Result activate(Context context, String card) {
++    private static final class LocalState implements ActivationPersistenceCore.LocalState {
++        private final Context context;
++        private String lastVerifiedDigest;
++        private LocalState(Context context) { this.context = context; }
++        @Override public String verifiedDigest() {
++            lastVerifiedDigest = verifiedLocalDigest(context);
++            return lastVerifiedDigest;
++        }
++        @Override public boolean saveDigest(String digest) { return saveLocalDigest(context, digest); }
++    }
++
++    /** IO only. Used before hiding: true means a valid root-private receipt was read back. */
++    public static boolean persistForReinstall(Context context) {
++        synchronized (ROOT_IO_LOCK) {
++            lastAttempt = SystemClock.elapsedRealtime();
++            try {
++                Context unlocked = unlockedContext(context);
++                if (unlocked == null) return false;
++                int userId = Process.myUid() / 100000;
++                LocalState local = new LocalState(unlocked);
++                try (MokActivationRootStore root = new MokActivationRootStore(userId)) {
++                    boolean persisted = ActivationPersistenceCore.persist(
++                            unlocked.getPackageName(), userId, local, root);
++                    if (persisted) persistedDigest = local.lastVerifiedDigest;
++                    return persisted;
++                }
++            } catch (Exception unavailable) {
++                return false;
++            }
++        }
++    }
++
++    /** IO only. Recreates a local proof with this installation's Android Keystore key. */
++    public static boolean restoreForReinstall(Context context) {
++        if (verifiedLocalDigest(context) != null) {
++            hasAccess(context);
++            return true;
++        }
++        synchronized (ROOT_IO_LOCK) {
++            try {
++                Context unlocked = unlockedContext(context);
++                if (unlocked == null) return false;
++                int userId = Process.myUid() / 100000;
++                try (MokActivationRootStore root = new MokActivationRootStore(userId)) {
++                    return ActivationPersistenceCore.restore(
++                            unlocked.getPackageName(), userId, new LocalState(unlocked), root);
++                }
++            } catch (Exception unavailable) {
++                return false;
++            }
++        }
++    }
++
++    /** IO only. Preserve first-install use without Root, while accurately reporting durability. */
++    public static Result activate(Context context, String card) {
+         try {
+             String digest = ActivationCore.acceptedDigest(card);
+             if (digest == null) return Result.INVALID_CARD;
+-            Context unlocked = unlockedContext(context);
+-            if (unlocked == null) return Result.STORAGE_ERROR;
+-            SecretKey key = installationKey(true);
+-            String proof = ActivationCore.makeProof(digest, key, context.getPackageName());
+-            boolean committed = unlocked.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+-                    .putString("verifier", digest).putString("proof", proof).commit();
+-            if (!committed || !hasAccess(context)) return Result.STORAGE_ERROR;
+-            return Result.SUCCESS;
++            if (!saveLocalDigest(context, digest)) return Result.STORAGE_ERROR;
++            return persistForReinstall(context) ? Result.SUCCESS : Result.SUCCESS_LOCAL_ONLY;
+         } catch (Exception unavailable) {
+             return Result.STORAGE_ERROR;
+         }
+diff --git a/manager/app/src/main/java/me/weishu/kernelsu/mok/MokActivationRootStore.kt b/manager/app/src/main/java/me/weishu/kernelsu/mok/MokActivationRootStore.kt
+new file mode 100644
+--- /dev/null
++++ b/manager/app/src/main/java/me/weishu/kernelsu/mok/MokActivationRootStore.kt
+@@ -0,0 +1,67 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++package me.weishu.kernelsu.mok
++
++import com.topjohnwu.superuser.Shell
++import java.io.ByteArrayInputStream
++import java.io.Closeable
++import java.util.Base64
++import me.weishu.kernelsu.ui.util.createRootShell
++
++/** Only used on an IO worker. Never retain a non-root fallback shell across attempts. */
++class MokActivationRootStore(private val userId: Int) : ActivationPersistenceCore.RootStore, Closeable {
++    private var shell: Shell? = null
++    private var attempted = false
++
++    private fun rootShell(): Shell? {
++        shell?.let { return it }
++        if (attempted) return null
++        attempted = true
++        val candidate = createRootShell()
++        try {
++            if (!candidate.isRoot) {
++                candidate.close()
++                return null
++            }
++            val result = candidate.newJob().add("id -u")
++                .to(ArrayList<String>(), ArrayList<String>()).exec()
++            if (!result.isSuccess || result.out != listOf("0")) {
++                candidate.close()
++                return null
++            }
++            shell = candidate
++            return candidate
++        } catch (failure: Exception) {
++            candidate.close()
++            throw failure
++        }
++    }
++
++    private fun run(script: String): Shell.Result? {
++        val root = rootShell() ?: return null
++        return ByteArrayInputStream(script.toByteArray(Charsets.US_ASCII)).use { input ->
++            root.newJob().add(input).to(ArrayList<String>(), ArrayList<String>()).exec()
++        }
++    }
++
++    override fun read(): String? {
++        val result = run(ActivationRootScript.read(userId)) ?: return null
++        if (!result.isSuccess) return null
++        val encoded = result.out.joinToString("")
++        if (encoded.length > 344) return null
++        val receipt = try {
++            String(Base64.getDecoder().decode(encoded), Charsets.US_ASCII)
++        } catch (_: IllegalArgumentException) {
++            return null
++        }
++        return receipt.takeIf { it.length <= 256 }
++    }
++
++    override fun write(receipt: String): Boolean =
++        run(ActivationRootScript.write(userId, receipt))?.isSuccess == true
++
++    override fun close() {
++        val previous = shell
++        shell = null
++        previous?.close()
++    }
++}
+diff --git a/manager/app/src/main/java/me/weishu/kernelsu/mok/MokDisguise.kt b/manager/app/src/main/java/me/weishu/kernelsu/mok/MokDisguise.kt
+--- a/manager/app/src/main/java/me/weishu/kernelsu/mok/MokDisguise.kt
++++ b/manager/app/src/main/java/me/weishu/kernelsu/mok/MokDisguise.kt
+@@ -38,7 +38,6 @@
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.withContext
+-import me.weishu.kernelsu.Natives
+ import me.weishu.kernelsu.ui.MainActivity
+ import me.weishu.kernelsu.ui.UiMode
+ import me.weishu.kernelsu.ui.theme.KernelSUTheme
+@@ -252,16 +251,11 @@
+         if (recovering || !MokDisguise.verify(this, pin)) return
+         recovering = true
+         lifecycleScope.launch {
+-            // The "uninstalled" presentation is the SAME kernel stealth state.
+-            // Do not report recovered until the kernel (or local daemon fallback) confirms off.
+-            val kernelRestored = withContext(Dispatchers.IO) {
+-                val state = runCatching { Natives.stealthState() }.getOrDefault(-1)
+-                state == 0 || (state == 1 && (
+-                    runCatching { Natives.stealthSet(false) && Natives.stealthState() == 0 }
+-                        .getOrDefault(false) || MokWebRecovery.disableStealth()))
+-            }
+-            val presentationRestored = kernelRestored &&
+-                MokDisplayState.setUninstalled(this@MokDisguiseActivity, false)
++            // The PIN controls only the launcher disguise. Kernel hidden mode
++            // must already have been closed explicitly in the web manager.
++            val presentationRestored = withContext(Dispatchers.IO) {
++                MokDisplayState.confirmedVisible(this@MokDisguiseActivity)
++            }
+             recovering = false
+             if (presentationRestored) {
+                 startActivity(Intent(this@MokDisguiseActivity, MainActivity::class.java)
+diff --git a/manager/app/src/main/java/me/weishu/kernelsu/mok/MokDisplayState.kt b/manager/app/src/main/java/me/weishu/kernelsu/mok/MokDisplayState.kt
+--- a/manager/app/src/main/java/me/weishu/kernelsu/mok/MokDisplayState.kt
++++ b/manager/app/src/main/java/me/weishu/kernelsu/mok/MokDisplayState.kt
+@@ -16,8 +16,8 @@
+     private fun actual(): Int = runCatching { Natives.stealthState() }.getOrDefault(-1)
+     @Volatile private var lastVerifiedInProcess = -1
+ 
+-    fun showUninstalled(context: Context): Boolean {
+-        val state = actual()
++    private fun observe(context: Context, state: Int): Int {
++        val observed = MokStealthRecoveryPolicy.observedState(state, lastVerifiedInProcess)
+         if (state == 0 || state == 1) {
+             lastVerifiedInProcess = state
+             val prefs = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+@@ -25,35 +25,36 @@
+             if (prefs.getBoolean(KEY, false) != enabled) {
+                 prefs.edit().putBoolean(KEY, enabled).apply()
+             }
+-            return enabled
+         }
+         // Unknown is never allowed to promote a restored preference into
+         // hidden mode. Only a kernel state verified in this process may persist.
+-        return lastVerifiedInProcess == 1
++        return observed
+     }
+ 
+-    /** Changes the actual kernel state and checks readback BEFORE reporting success. */
+-    @Synchronized fun setUninstalled(context: Context, enabled: Boolean): Boolean {
+-        val requested=if(enabled) 1 else 0
+-        val before=actual()
+-        if (before != 0 && before != 1) return false
+-        // Preserve an explicit user choice before the kernel is modified. This
+-        // distinguishes future deliberate stealth from a stale legacy flag.
+-        val prepared = enabled && before != requested
+-        if (prepared && !MokStealthRecovery.prepareExplicitEnable(context)) return false
+-        val changed = before == requested ||
+-            runCatching { Natives.stealthSet(enabled) }.getOrDefault(false)
+-        val verified = changed && actual() == requested
+-        if (!verified) {
+-            if (prepared) MokStealthRecovery.onExplicitResult(context, enabled, false)
+-            return false
+-        }
+-        MokStealthRecovery.onExplicitResult(context, enabled, true)
+-        lastVerifiedInProcess = requested
++    fun showUninstalled(context: Context): Boolean = observe(context, actual()) == 1
++
++    /** A launcher PIN can open the manager only after the kernel confirms off. */
++    fun confirmedVisible(context: Context): Boolean {
++        val state = actual()
++        observe(context, state)
++        return MokStealthRecoveryPolicy.canReveal(state)
++    }
++
++    /** Call on an IO thread: preserve activation before any new hidden state. */
++    @Synchronized fun enableUninstalled(context: Context): MokStealthRecoveryPolicy.EnableResult {
++        val result = MokStealthRecoveryPolicy.enable(
++            readState = ::actual,
++            persistActivation = { MokActivation.persistForReinstall(context) },
++            prepareChoice = { MokStealthRecovery.prepareExplicitEnable(context) },
++            writeEnabled = { runCatching { Natives.stealthSet(true) }.getOrDefault(false) },
++            recordResult = { MokStealthRecovery.onEnableResult(context, it) },
++        )
++        if (result != MokStealthRecoveryPolicy.EnableResult.ENABLED) return result
++        lastVerifiedInProcess = 1
+         val saved=context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+-            .edit().putBoolean(KEY,enabled).commit()
++            .edit().putBoolean(KEY,true).commit()
+         if (!saved) Log.w("moksu", "Hidden mode is active but recovery mirror could not be saved")
+         MokWebDeviceBridge.syncAppearanceAsync(context.applicationContext)
+-        return true // confirmed kernel state is authoritative, not a local pref
++        return result // confirmed kernel state is authoritative, not a local pref
+     }
+ }
+diff --git a/manager/app/src/main/java/me/weishu/kernelsu/mok/MokLoginActivity.kt b/manager/app/src/main/java/me/weishu/kernelsu/mok/MokLoginActivity.kt
+--- a/manager/app/src/main/java/me/weishu/kernelsu/mok/MokLoginActivity.kt
++++ b/manager/app/src/main/java/me/weishu/kernelsu/mok/MokLoginActivity.kt
+@@ -5,12 +5,15 @@
+ import android.content.ClipData
+ import android.content.ClipboardManager
+ import android.content.Context
++import android.content.Intent
+ import android.view.WindowManager
++import android.widget.Toast
+ import androidx.activity.ComponentActivity
+ import androidx.activity.compose.setContent
+ import androidx.activity.enableEdgeToEdge
+ import androidx.compose.foundation.Image
+ import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.fillMaxWidth
+@@ -24,18 +27,22 @@
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.TextButton
+ import androidx.compose.runtime.getValue
++import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.rememberCoroutineScope
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.Alignment
+ import androidx.compose.ui.res.painterResource
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.window.DialogProperties
+ import me.weishu.kernelsu.R
+ import me.weishu.kernelsu.ui.UiMode
++import me.weishu.kernelsu.ui.MainActivity
+ import me.weishu.kernelsu.ui.theme.KernelSUTheme
+ import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.delay
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.withContext
+ 
+@@ -44,103 +51,134 @@
+         super.onCreate(savedInstanceState)
+         enableEdgeToEdge()
+         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+-        if (MokActivation.hasAccess(this) && enterManager()) return
++        if (enterManager()) return
+         setContent {
+             KernelSUTheme(uiMode = UiMode.Material) {
+                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+-                    // Do not persist plaintext input in a saved-state Bundle.
+-                    var card by remember { mutableStateOf("") }
+-                    var error by remember { mutableStateOf<String?>(null) }
+-                    var busy by remember { mutableStateOf(false) }
+-                    val scope = rememberCoroutineScope()
+-                    val submit: () -> Unit = {
+-                        if (!busy) {
+-                            if (card.isBlank()) {
+-                                error = "请输入卡密"
+-                            } else {
+-                                busy = true
+-                                error = null
+-                                val submitted = card
+-                                scope.launch {
+-                                    val result = withContext(Dispatchers.IO) {
+-                                        MokActivation.activate(this@MokLoginActivity, submitted)
++                    var restoring by remember { mutableStateOf(true) }
++                    LaunchedEffect(Unit) {
++                        // A new installation's UID can become recognized just after launch.
++                        // Keep the card form hidden for these bounded fresh-shell attempts.
++                        for (attempt in 0..2) {
++                            if (enterManager()) return@LaunchedEffect
++                            withContext(Dispatchers.IO) {
++                                MokActivation.restoreForReinstall(this@MokLoginActivity)
++                            }
++                            // Hidden mode takes priority even when receipt recovery failed.
++                            if (enterManager()) return@LaunchedEffect
++                            if (attempt < 2) delay(if (attempt == 0) 300L else 500L)
++                        }
++                        restoring = false
++                    }
++                    if (restoring) {
++                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
++                            CircularProgressIndicator()
++                        }
++                    } else {
++                        // Do not persist plaintext input in a saved-state Bundle.
++                        var card by remember { mutableStateOf("") }
++                        var error by remember { mutableStateOf<String?>(null) }
++                        var busy by remember { mutableStateOf(false) }
++                        val scope = rememberCoroutineScope()
++                        val submit: () -> Unit = {
++                            if (!busy) {
++                                if (card.isBlank()) {
++                                    error = "请输入卡密"
++                                } else {
++                                    busy = true
++                                    error = null
++                                    val submitted = card
++                                    scope.launch {
++                                        val result = withContext(Dispatchers.IO) {
++                                            MokActivation.activate(this@MokLoginActivity, submitted)
++                                        }
++                                        when (result) {
++                                            MokActivation.Result.SUCCESS, MokActivation.Result.SUCCESS_LOCAL_ONLY -> {
++                                                card = ""
++                                                if (result == MokActivation.Result.SUCCESS_LOCAL_ONLY) {
++                                                    Toast.makeText(this@MokLoginActivity,
++                                                        "已激活当前安装，重装授权暂未保存",
++                                                        Toast.LENGTH_LONG).show()
++                                                }
++                                                if (!enterManager()) error = "无法进入管理器，请重试"
++                                            }
++                                            MokActivation.Result.INVALID_CARD -> error = "卡密不正确，请重新输入"
++                                            MokActivation.Result.STORAGE_ERROR -> error = "无法保存登录状态，请解锁设备后重试"
++                                        }
++                                        busy = false
+                                     }
+-                                    when (result) {
+-                                        MokActivation.Result.SUCCESS -> {
+-                                            card = ""
+-                                            if (!enterManager()) error = "无法进入管理器，请重试"
+-                                        }
+-                                        MokActivation.Result.INVALID_CARD -> error = "卡密不正确，请重新输入"
+-                                        MokActivation.Result.STORAGE_ERROR -> error = "无法保存登录状态，请解锁设备后重试"
+-                                    }
+-                                    busy = false
+                                 }
+                             }
+                         }
++                        AlertDialog(
++                            onDismissRequest = {},
++                            properties = DialogProperties(
++                                dismissOnBackPress = false,
++                                dismissOnClickOutside = false,
++                                securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOff
++                            ),
++                            icon = {
++                                Image(
++                                    painter = painterResource(R.drawable.ic_launcher_foreground),
++                                    contentDescription = null,
++                                    modifier = Modifier.size(64.dp)
++                                )
++                            },
++                            title = { Text("moksu · 定制") },
++                            text = {
++                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
++                                    Text("闲鱼 心中都是莫 · 定制")
++                                    Text("请联系作者开通，提供以下设备码。")
++                                    val deviceCode = remember { MokDeviceCode.get(this@MokLoginActivity) }
++                                    Text(deviceCode)
++                                    TextButton(onClick={
++                                        val clip=getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
++                                        clip.setPrimaryClip(ClipData.newPlainText("设备码",deviceCode))
++                                    }) {Text("复制设备码")}
++                                    Text("输入开通卡密")
++                                    MokCredentialTextField(
++                                        value = card,
++                                        onValueChange = {
++                                            if (it.length <= 128) { card = it; error = null }
++                                        },
++                                        modifier = Modifier.fillMaxWidth(),
++                                        label = { Text("卡密") },
++                                        singleLine = true,
++                                        enabled = !busy,
++                                        isError = error != null,
++                                        keyboardOptions = MokInputPresentation.cardOptions,
++                                        keyboardActions = KeyboardActions(onDone = { submit() })
++                                    )
++                                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
++                                }
++                            },
++                            confirmButton = {
++                                Button(onClick = submit, enabled = !busy) {
++                                    if (busy) CircularProgressIndicator(
++                                        modifier = Modifier.size(18.dp), strokeWidth = 2.dp
++                                    ) else Text("登录")
++                                }
++                            },
++                            dismissButton = {
++                                TextButton(onClick = { finishAndRemoveTask() }) {
++                                    Text("退出")
++                                }
++                            }
++                        )
+                     }
+-                    AlertDialog(
+-                        onDismissRequest = {},
+-                        properties = DialogProperties(
+-                            dismissOnBackPress = false,
+-                            dismissOnClickOutside = false,
+-                            securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOff
+-                        ),
+-                        icon = {
+-                            Image(
+-                                painter = painterResource(R.drawable.ic_launcher_foreground),
+-                                contentDescription = null,
+-                                modifier = Modifier.size(64.dp)
+-                            )
+-                        },
+-                        title = { Text("moksu · 定制") },
+-                        text = {
+-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+-                                Text("闲鱼 心中都是莫 · 定制")
+-                                Text("请联系作者开通，提供以下设备码。")
+-                                val deviceCode = remember { MokDeviceCode.get(this@MokLoginActivity) }
+-                                Text(deviceCode)
+-                                TextButton(onClick={
+-                                    val clip=getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+-                                    clip.setPrimaryClip(ClipData.newPlainText("设备码",deviceCode))
+-                                }) {Text("复制设备码")}
+-                                Text("输入开通卡密")
+-                                MokCredentialTextField(
+-                                    value = card,
+-                                    onValueChange = {
+-                                        if (it.length <= 128) { card = it; error = null }
+-                                    },
+-                                    modifier = Modifier.fillMaxWidth(),
+-                                    label = { Text("卡密") },
+-                                    singleLine = true,
+-                                    enabled = !busy,
+-                                    isError = error != null,
+-                                    keyboardOptions = MokInputPresentation.cardOptions,
+-                                    keyboardActions = KeyboardActions(onDone = { submit() })
+-                                )
+-                                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+-                            }
+-                        },
+-                        confirmButton = {
+-                            Button(onClick = submit, enabled = !busy) {
+-                                if (busy) CircularProgressIndicator(
+-                                    modifier = Modifier.size(18.dp), strokeWidth = 2.dp
+-                                ) else Text("登录")
+-                            }
+-                        },
+-                        dismissButton = {
+-                            TextButton(onClick = { finishAndRemoveTask() }) {
+-                                Text("退出")
+-                            }
+-                        }
+-                    )
+                 }
+             }
+         }
+     }
+ 
+     private fun enterManager(): Boolean {
+-        if (isFinishing || isDestroyed || !MokActivation.hasAccess(this)) return false
+-        if (runCatching { startActivity(MokAuthGate.destination(this)) }.isFailure) return false
++        if (isFinishing || isDestroyed) return false
++        val hidden = MokDisplayState.showUninstalled(this)
++        if (!hidden && !MokActivation.hasAccess(this)) return false
++        val destination = if (hidden) Intent(this, MainActivity::class.java)
++            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
++            else MokAuthGate.destination(this)
++        if (runCatching { startActivity(destination) }.isFailure) return false
+         finish()
+         return true
+     }
+diff --git a/manager/app/src/main/java/me/weishu/kernelsu/mok/MokStealthRecovery.kt b/manager/app/src/main/java/me/weishu/kernelsu/mok/MokStealthRecovery.kt
+--- a/manager/app/src/main/java/me/weishu/kernelsu/mok/MokStealthRecovery.kt
++++ b/manager/app/src/main/java/me/weishu/kernelsu/mok/MokStealthRecovery.kt
+@@ -7,14 +7,9 @@
+ import me.weishu.kernelsu.Natives
+ 
+ /**
+- * R7.7 one-time migration for stale /data/adb/sevenk/stealth=1.
+- * A flashed boot image does not clear userdata, so the old flag survives.
+- * This must alter the REAL kernel state via the signed manager ioctl;
+- * changing the screen alone would leave the device hidden.
+- *
+- * Local consent is deliberately stored in an Android backup-excluded preference.
+- * Old R7.6's presentation mirror is NOT a consent marker: it was written by reads.
+- * We only reconcile legacy state once, then preserve explicit future choices.
++ * Observe the persistent kernel flag without changing it. App preferences are
++ * removed by uninstall, so their absence cannot invalidate an existing choice.
++ * Only the web manager may clear an enabled flag.
+  */
+ internal object MokStealthRecovery {
+     private const val TAG = "moksu-stealth-recovery"
+@@ -40,46 +35,28 @@
+             val action = MokStealthRecoveryPolicy.decide(
+                 kernelState = kernel,
+                 migrationCompleted = local.getBoolean(DONE, false),
+-                deliberateEnableOnThisDevice = local.getBoolean(OPT_IN, false),
+-                launcherMode = MokDisguise.mode(context),
+             )
+             when (action) {
+                 MokStealthRecoveryPolicy.Action.RETRY_LATER,
+                 MokStealthRecoveryPolicy.Action.NO_CHANGE -> Unit
+                 MokStealthRecoveryPolicy.Action.REMEMBER -> {
+                     if (!local.edit().putBoolean(DONE, true).commit())
+-                        Log.w(TAG, "Unable to save migration state")
+-                }
+-                MokStealthRecoveryPolicy.Action.CLEAR_LEGACY_ONCE -> {
+-                    // manager_or_root permits the trusted manager UID even if
+-                    // GET_INFO deliberately hides the MANAGER bit. No su grant.
+-                    val restored = runCatching {
+-                        Natives.stealthSet(false) && Natives.stealthState() == 0
+-                    }.getOrDefault(false)
+-                    if (!restored) {
+-                        // Never lie about kernel state or suppress the existing UI.
+-                        Log.w(TAG, "Legacy kernel hidden state could not be cleared")
+-                        return
+-                    }
+-                    if (!local.edit().putBoolean(DONE, true).commit())
+-                        Log.w(TAG, "Kernel restored but migration receipt not saved")
++                        Log.w(TAG, "Unable to save observed kernel state")
+                 }
+             }
+         } finally { inProgress = false }
+     }
+ 
+-    /** Write intent *before* enabling stealth so a process crash cannot hide it. */
++    /** Save local intent before enabling; it is never used to undo kernel state. */
+     @Synchronized fun prepareExplicitEnable(context: Context): Boolean =
+         prefs(context).edit().putBoolean(OPT_IN, true).putBoolean(DONE, true).commit()
+ 
+-    /** Called only after a confirmed ioctl readback. */
+-    @Synchronized fun onExplicitResult(context: Context, enabled: Boolean, success: Boolean) {
+-        // Failed disable must NOT erase proof of an intentionally hidden device.
+-        if (!success && !enabled) return
++    /** Record an enable attempt after ioctl readback; never write a kernel rollback. */
++    @Synchronized fun onEnableResult(context: Context, success: Boolean) {
+         val editor = prefs(context).edit()
+         if (success) {
+             editor.putBoolean(DONE, true)
+-            if (enabled) editor.putBoolean(OPT_IN, true) else editor.remove(OPT_IN)
++            editor.putBoolean(OPT_IN, true)
+         } else {
+             // The original state was off; a failed enable must not leave consent.
+             editor.remove(OPT_IN)
+diff --git a/manager/app/src/main/java/me/weishu/kernelsu/mok/MokStealthRecoveryPolicy.kt b/manager/app/src/main/java/me/weishu/kernelsu/mok/MokStealthRecoveryPolicy.kt
+--- a/manager/app/src/main/java/me/weishu/kernelsu/mok/MokStealthRecoveryPolicy.kt
++++ b/manager/app/src/main/java/me/weishu/kernelsu/mok/MokStealthRecoveryPolicy.kt
+@@ -1,24 +1,49 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ package me.weishu.kernelsu.mok
+ 
+-/** Only first-run migration may clear a legacy kernel flag.
+- * An unknown response is NOT proof of an installed or hidden kernel.
+- * A subsequent deliberate opt-in must survive reboot and app relaunch.
+- */
++/** Persistent kernel state survives app data loss; local receipts never override it. */
+ internal object MokStealthRecoveryPolicy {
+-    enum class Action { RETRY_LATER, REMEMBER, CLEAR_LEGACY_ONCE, NO_CHANGE }
++    enum class Action { RETRY_LATER, REMEMBER, NO_CHANGE }
++    enum class EnableResult {
++        ENABLED, UNKNOWN_STATE, ACTIVATION_NOT_PERSISTED, CHOICE_NOT_SAVED, NOT_CONFIRMED,
++    }
+ 
+     fun decide(
+         kernelState: Int,
+         migrationCompleted: Boolean,
+-        deliberateEnableOnThisDevice: Boolean,
+-        launcherMode: String,
+     ): Action = when {
+         migrationCompleted -> Action.NO_CHANGE
+         kernelState !in 0..1 -> Action.RETRY_LATER
+-        kernelState == 0 -> Action.REMEMBER
+-        deliberateEnableOnThisDevice -> Action.REMEMBER
+-        launcherMode != "normal" -> Action.REMEMBER
+-        else -> Action.CLEAR_LEGACY_ONCE
++        else -> Action.REMEMBER
++    }
++
++    /** A confirmed web-side disable wins immediately; unknown is not a disable. */
++    fun observedState(kernelState: Int, lastVerifiedState: Int): Int = when {
++        kernelState in 0..1 -> kernelState
++        lastVerifiedState in 0..1 -> lastVerifiedState
++        else -> -1
++    }
++
++    fun canReveal(kernelState: Int): Boolean = kernelState == 0
++
++    /** This operation can only enable. Disabling belongs to an explicit web action. */
++    fun enable(
++        readState: () -> Int,
++        persistActivation: () -> Boolean,
++        prepareChoice: () -> Boolean,
++        writeEnabled: () -> Boolean,
++        recordResult: (Boolean) -> Unit,
++    ): EnableResult {
++        when (readState()) {
++            1 -> return EnableResult.ENABLED
++            0 -> Unit
++            else -> return EnableResult.UNKNOWN_STATE
++        }
++        if (!persistActivation()) return EnableResult.ACTIVATION_NOT_PERSISTED
++        if (!prepareChoice()) return EnableResult.CHOICE_NOT_SAVED
++        val written = writeEnabled()
++        val verified = readState() == 1 && written
++        recordResult(verified)
++        return if (verified) EnableResult.ENABLED else EnableResult.NOT_CONFIRMED
+     }
+ }
+diff --git a/manager/app/src/main/java/me/weishu/kernelsu/mok/MokWebRecovery.kt b/manager/app/src/main/java/me/weishu/kernelsu/mok/MokWebRecovery.kt
+deleted file mode 100644
+--- a/manager/app/src/main/java/me/weishu/kernelsu/mok/MokWebRecovery.kt
++++ /dev/null
+@@ -1,30 +0,0 @@
+-// SPDX-License-Identifier: GPL-3.0-or-later
+-package me.weishu.kernelsu.mok
+-
+-import java.net.HttpURLConnection
+-import java.net.URL
+-import me.weishu.kernelsu.ui.util.WebAdminCli
+-import org.json.JSONObject
+-
+-/** Password gate is checked in MokDisguiseActivity before this local-only recovery path. */
+-internal object MokWebRecovery {
+-    private val safe = Regex("^http://127\\.0\\.0\\.1:[0-9]{1,5}/x7k9f/[0-9a-fA-F]{64}$")
+-
+-    fun disableStealth(): Boolean = runCatching {
+-        val base = WebAdminCli.url().trim()
+-        if (!safe.matches(base)) return false
+-        val url = URL("$base/api/stealth")
+-        val conn = url.openConnection() as HttpURLConnection
+-        try {
+-            conn.requestMethod = "POST"
+-            conn.connectTimeout = 2000
+-            conn.readTimeout = 3000
+-            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=utf-8")
+-            conn.useCaches = false
+-            conn.doOutput = true
+-            conn.outputStream.use { it.write("enable=0".toByteArray(Charsets.UTF_8)) }
+-            conn.responseCode == 200 && JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+-                .optBoolean("ok", false)
+-        } finally { conn.disconnect() }
+-    }.getOrDefault(false)
+-}
+diff --git a/manager/app/src/main/java/me/weishu/kernelsu/mok/MoksuExtrasActivity.kt b/manager/app/src/main/java/me/weishu/kernelsu/mok/MoksuExtrasActivity.kt
+--- a/manager/app/src/main/java/me/weishu/kernelsu/mok/MoksuExtrasActivity.kt
++++ b/manager/app/src/main/java/me/weishu/kernelsu/mok/MoksuExtrasActivity.kt
+@@ -221,7 +221,7 @@
+                 runCatching { Natives.stealthState() }.getOrDefault(-1)
+             }
+             stealthSupported=state==0||state==1
+-            stealthEnabled=state==1
++            if (state in 0..1) stealthEnabled=state==1
+             stealthState=when(state) {
+                 1 -> "内核隐身已开启，真实 Root 权限未变"
+                 0 -> "内核隐身已关闭"
+@@ -250,24 +250,27 @@
+     }
+     private fun setStealth(value:Boolean) {
+         if (busy || !stealthSupported) return
+-        if (value) {
+-            // Kernel stealth is independent from launcher disguise and recovery PIN.
+-            // A validated local web session is the recovery method when no PIN exists.
+-            if (!webEnabled || !webUrl.startsWith("http://127.0.0.1:")) {
+-                notice = "请先打开网页管理器并确认地址可用，避免无法恢复"
+-                return
+-            }
+-            disguiseCountdown = 5
+-            pendingStealth = true
+-            return
+-        }
+-        commitStealth(false)
+-    }
+-    private fun commitStealth(value:Boolean) {
++        if (!value) {
++            notice = "请从网页版关闭内核隐藏"
++            return
++        }
++        // The launcher PIN does not replace the web manager's disable action.
++        if (!webEnabled || !webUrl.startsWith("http://127.0.0.1:")) {
++            notice = "请先打开网页管理器并确认地址可用，避免无法恢复"
++            return
++        }
++        disguiseCountdown = 5
++        pendingStealth = true
++    }
++    private fun commitStealth() {
+         if(busy||!stealthSupported)return
++        if (!webEnabled || !webUrl.startsWith("http://127.0.0.1:")) {
++            notice = "请先打开网页管理器并确认地址可用，避免无法恢复"
++            return
++        }
+         // Hide mode and launcher aliases must never become two coupled toggles.
+         // Restore the ordinary launcher *before* kernel stealth is applied.
+-        if (value && disguiseMode != MokDisguise.NORMAL) {
++        if (disguiseMode != MokDisguise.NORMAL) {
+             if (!MokDisguise.setMode(this, MokDisguise.NORMAL)) {
+                 notice = "无法恢复管理器桌面入口，已取消隐藏";return
+             }
+@@ -276,20 +279,31 @@
+         busy=true
+         lifecycleScope.launch {
+             val check=withContext(Dispatchers.IO){
+-                val ok=MokDisplayState.setUninstalled(this@MoksuExtrasActivity, value)
++                val result=MokDisplayState.enableUninstalled(this@MoksuExtrasActivity)
+                 val actual=runCatching { Natives.stealthState() }.getOrDefault(-1)
+-                Pair(ok,actual)
++                Pair(result,actual)
+             }
+             stealthSupported=check.second in 0..1
+-            stealthEnabled=check.second==1
+-            notice=if(check.first&&check.second==(if(value)1 else 0))
+-                "内核已确认隐身状态改变，返回主界面后刷新即可"
+-                else "隐身切换失败，状态未得到内核确认"
+-            stealthState=if(stealthEnabled) "内核隐身已开启" else "内核隐身已关闭"
++            if (stealthSupported) stealthEnabled=check.second==1
++            notice=when(check.first) {
++                MokStealthRecoveryPolicy.EnableResult.ACTIVATION_NOT_PERSISTED ->
++                    "激活凭据未能保存到设备，已取消开启隐藏，请检查 Root 后重试"
++                MokStealthRecoveryPolicy.EnableResult.CHOICE_NOT_SAVED ->
++                    "隐藏设置未能保存，已取消开启隐藏"
++                MokStealthRecoveryPolicy.EnableResult.ENABLED -> if(check.second==1)
++                    "内核已确认隐身状态改变，返回主界面后刷新即可"
++                    else "隐藏状态暂未得到内核确认，请刷新后重试"
++                else -> "隐藏状态未得到内核确认，请刷新后重试"
++            }
++            stealthState=when(check.second) {
++                1 -> "内核隐身已开启"
++                0 -> "内核隐身已关闭"
++                else -> "暂时无法读取内核隐藏状态"
++            }
+             busy=false
+             // Leave the privileged configuration screen immediately after hiding;
+             // the normal home must not keep displaying a root control panel.
+-            if (check.first && check.second == 1 && value) {
++            if (check.first == MokStealthRecoveryPolicy.EnableResult.ENABLED && check.second == 1) {
+                 startActivity(Intent(this@MoksuExtrasActivity, me.weishu.kernelsu.ui.MainActivity::class.java)
+                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                 finish()
+@@ -327,12 +341,12 @@
+                 onDismissRequest = { pendingStealth = false },
+                 title = { Text("开启隐藏模式") },
+                 text = { Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+-                    Text(activeRecoveryHint())
+-                    Text("恢复不成功时，使用保存的网页版链接关闭隐藏。")
++                    Text("内核隐藏开启后，请使用网页版关闭。")
++                    Text("请先保存并确认网页版地址可以打开。")
+                     Text("需要更完整的桌面隐藏时，建议使用网页版管理器。确认网页版能够恢复后，可考虑卸载桌面端管理器。")
+                     Text(if (disguiseCountdown>0) "请阅读操作说明（${disguiseCountdown} 秒）" else "可以继续")
+                 } },
+-                confirmButton = { TextButton(onClick={pendingStealth=false;commitStealth(true)},
++                confirmButton = { TextButton(onClick={pendingStealth=false;commitStealth()},
+                     enabled=disguiseCountdown==0&&!busy){Text("确认开启")} },
+                 dismissButton = { TextButton(onClick={pendingStealth=false}){Text("取消")} }
+             )
+diff --git a/manager/app/src/main/java/me/weishu/kernelsu/ui/MainActivity.kt b/manager/app/src/main/java/me/weishu/kernelsu/ui/MainActivity.kt
+--- a/manager/app/src/main/java/me/weishu/kernelsu/ui/MainActivity.kt
++++ b/manager/app/src/main/java/me/weishu/kernelsu/ui/MainActivity.kt
+@@ -147,7 +147,10 @@
+         val splashScreen = installSplashScreen()
+         splashStartedAt = SystemClock.uptimeMillis()
+         super.onCreate(savedInstanceState)
+-        // Correct the kernel's stale persistent flag before either UI is chosen.
++        // Preserve a verified old installation's activation even when hidden UI
++        // bypasses the ordinary auth gate. This only schedules background migration.
++        me.weishu.kernelsu.mok.MokActivation.hasAccess(this)
++        // Observe the persistent flag; app data loss must never clear it.
+         me.weishu.kernelsu.mok.MokStealthRecovery.reconcileOnce(this)
+         runCatching { me.weishu.kernelsu.mok.MokAppearance.applyOnce(this) }
+         if (!me.weishu.kernelsu.mok.MokAuthGate.ensureAccess(this)) return
+diff --git a/manager/app/src/test/java/me/weishu/kernelsu/mok/ActivationPersistenceCoreTest.java b/manager/app/src/test/java/me/weishu/kernelsu/mok/ActivationPersistenceCoreTest.java
+new file mode 100644
+--- /dev/null
++++ b/manager/app/src/test/java/me/weishu/kernelsu/mok/ActivationPersistenceCoreTest.java
+@@ -0,0 +1,224 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++package me.weishu.kernelsu.mok;
++
++import java.lang.reflect.Method;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.util.Arrays;
++import javax.crypto.SecretKey;
++import javax.crypto.spec.SecretKeySpec;
++import org.junit.Test;
++
++public class ActivationPersistenceCoreTest {
++    private static final String PACKAGE = "com.moksu.manager";
++    // Existing verifier only; tests never contain or reconstruct a plaintext activation card.
++    private static final String DIGEST = CardHashes.VALUES[0];
++
++    private static void require(boolean value, String message) {
++        if (!value) throw new AssertionError(message);
++    }
++
++    private static SecretKey key(int fill) {
++        byte[] bytes = new byte[32];
++        Arrays.fill(bytes, (byte) fill);
++        return new SecretKeySpec(bytes, "HmacSHA256");
++    }
++
++    private static final class Local implements ActivationPersistenceCore.LocalState {
++        SecretKey key;
++        String digest;
++        String proof;
++        boolean writable = true;
++        boolean corruptAfterWrite;
++        Local(int generation) { key = key(generation); }
++        @Override public String verifiedDigest() throws Exception {
++            return ActivationCore.checkProof(digest, proof, key, PACKAGE) ? digest : null;
++        }
++        @Override public boolean saveDigest(String value) throws Exception {
++            if (!writable) return false;
++            digest = value;
++            proof = ActivationCore.makeProof(value, key, PACKAGE);
++            if (corruptAfterWrite) proof = "invalid";
++            return true;
++        }
++    }
++
++    private static final class Root implements ActivationPersistenceCore.RootStore {
++        String receipt;
++        boolean available = true;
++        boolean writable = true;
++        boolean corruptAfterWrite;
++        int writes;
++        @Override public String read() {
++            if (!available) throw new IllegalStateException("Root unavailable");
++            return receipt;
++        }
++        @Override public boolean write(String value) {
++            writes++;
++            if (!available || !writable) return false;
++            receipt = corruptAfterWrite ? "invalid" : value;
++            return true;
++        }
++    }
++
++    @Test public void testReceiptRoundTripAndUserScope() {
++        String receipt = ActivationPersistenceCore.encode(PACKAGE, 10, DIGEST);
++        require(DIGEST.equals(ActivationPersistenceCore.decode(PACKAGE, 10, receipt)), "Round trip");
++        require(ActivationPersistenceCore.decode(PACKAGE, 0, receipt) == null, "Wrong Android user");
++        require(ActivationPersistenceCore.decode("other.package", 10, receipt) == null, "Wrong package");
++    }
++
++    @Test public void testMalformedAndUnknownReceiptsAreRejected() {
++        String receipt = ActivationPersistenceCore.encode(PACKAGE, 0, DIGEST);
++        String[] invalid = {null, "", receipt + "\n", receipt.replace("\n", "\r\n"),
++                receipt.substring(0, receipt.length() - 1), receipt.replace("V1", "V2"),
++                receipt.replace("\n0\n", "\n00\n"), receipt.replace(DIGEST, "0".repeat(64)),
++                receipt.replace(DIGEST, DIGEST.toUpperCase(java.util.Locale.ROOT)), "x".repeat(257)};
++        for (String candidate : invalid) {
++            require(ActivationPersistenceCore.decode(PACKAGE, 0, candidate) == null, "Malformed receipt");
++        }
++        require(ActivationPersistenceCore.encode(PACKAGE, -1, DIGEST) == null, "Invalid user");
++        require(ActivationPersistenceCore.encode(PACKAGE, 21475, DIGEST) == null, "Out of range user");
++    }
++
++    @Test public void testCrossInstallUsesANewLocalKey() throws Exception {
++        Local original = new Local(1);
++        original.saveDigest(DIGEST);
++        Root root = new Root();
++        require(ActivationPersistenceCore.persist(PACKAGE, 0, original, root), "Original persistence");
++        Local reinstalled = new Local(2);
++        require(!ActivationCore.checkProof(DIGEST, original.proof, reinstalled.key, PACKAGE), "Old key invalid");
++        require(ActivationPersistenceCore.restore(PACKAGE, 0, reinstalled, root), "Reinstall restores");
++        require(DIGEST.equals(reinstalled.verifiedDigest()), "New local proof works");
++        require(!original.proof.equals(reinstalled.proof), "New proof differs");
++        require(!root.receipt.contains(original.proof), "Receipt excludes installation proof");
++        require(!root.receipt.contains(reinstalled.proof), "Receipt excludes replacement proof");
++    }
++
++    @Test public void testOldLocalActivationMigrates() throws Exception {
++        Local local = new Local(1);
++        local.saveDigest(DIGEST);
++        Root root = new Root();
++        require(ActivationPersistenceCore.persist(PACKAGE, 0, local, root), "Old proof migrates");
++        require(root.writes == 1, "One write");
++        require(DIGEST.equals(ActivationPersistenceCore.decode(PACKAGE, 0, root.receipt)), "Readback verified");
++    }
++
++    @Test public void testDigestWithoutValidLocalProofCannotMigrate() throws Exception {
++        Local local = new Local(1);
++        local.digest = DIGEST;
++        Root root = new Root();
++        require(!ActivationPersistenceCore.persist(PACKAGE, 0, local, root), "Digest alone is insufficient");
++        require(root.writes == 0 && root.receipt == null, "No unauthorized write");
++        local.saveDigest(DIGEST);
++        local.key = key(2);
++        require(!ActivationPersistenceCore.persist(PACKAGE, 0, local, root), "Wrong installation key");
++        require(root.writes == 0, "Invalid proof never writes");
++    }
++
++    @Test public void testFailedRootWriteCannotClaimDurability() throws Exception {
++        Local local = new Local(1);
++        local.saveDigest(DIGEST);
++        Root root = new Root();
++        root.writable = false;
++        require(!ActivationPersistenceCore.persist(PACKAGE, 0, local, root), "Failed write");
++        require(DIGEST.equals(local.verifiedDigest()), "Local activation stays usable");
++        require(root.receipt == null, "No durable receipt");
++    }
++
++    @Test public void testReadbackMismatchCannotClaimDurability() throws Exception {
++        Local local = new Local(1);
++        local.saveDigest(DIGEST);
++        Root root = new Root();
++        root.corruptAfterWrite = true;
++        require(!ActivationPersistenceCore.persist(PACKAGE, 0, local, root), "Readback required");
++        require(!ActivationPersistenceCore.restore(PACKAGE, 0, new Local(2), root), "Corrupt data denied");
++    }
++
++    @Test public void testRootUnavailableCanBeRetried() throws Exception {
++        Local local = new Local(1);
++        local.saveDigest(DIGEST);
++        Root root = new Root();
++        root.available = false;
++        require(!ActivationPersistenceCore.persist(PACKAGE, 0, local, root), "No Root is not durable");
++        require(DIGEST.equals(local.verifiedDigest()), "Local proof retained");
++        require(!ActivationPersistenceCore.restore(PACKAGE, 0, new Local(2), root), "No fabricated restore");
++        root.available = true;
++        require(ActivationPersistenceCore.persist(PACKAGE, 0, local, root), "Later migration retries");
++        require(ActivationPersistenceCore.restore(PACKAGE, 0, new Local(2), root), "Later reinstall works");
++    }
++
++    @Test public void testWrongPackageAndUserNeverRestore() throws Exception {
++        Root root = new Root();
++        root.receipt = ActivationPersistenceCore.encode(PACKAGE, 0, DIGEST);
++        Local local = new Local(2);
++        require(!ActivationPersistenceCore.restore(PACKAGE, 10, local, root), "Different user rejected");
++        require(!ActivationPersistenceCore.restore("other.package", 0, local, root), "Different app rejected");
++        require(local.digest == null && local.proof == null, "Rejected receipt does not alter local state");
++    }
++
++    @Test public void testLocalCommitAndProofReadbackAreRequired() {
++        Root root = new Root();
++        root.receipt = ActivationPersistenceCore.encode(PACKAGE, 0, DIGEST);
++        Local local = new Local(2);
++        local.writable = false;
++        require(!ActivationPersistenceCore.restore(PACKAGE, 0, local, root), "Local commit failure");
++        local.writable = true;
++        local.corruptAfterWrite = true;
++        require(!ActivationPersistenceCore.restore(PACKAGE, 0, local, root), "Local proof readback failure");
++    }
++
++    @Test public void testExistingReceiptDoesNotNeedRewrite() throws Exception {
++        Local local = new Local(1);
++        local.saveDigest(DIGEST);
++        Root root = new Root();
++        root.receipt = ActivationPersistenceCore.encode(PACKAGE, 0, DIGEST);
++        root.writable = false;
++        require(ActivationPersistenceCore.persist(PACKAGE, 0, local, root), "Verified existing receipt");
++        require(root.writes == 0, "No repeated write");
++    }
++
++    @Test public void testWrongPackageProofCannotBePromoted() throws Exception {
++        Local local = new Local(1);
++        local.digest = DIGEST;
++        local.proof = ActivationCore.makeProof(DIGEST, local.key, "other.package");
++        Root root = new Root();
++        require(!ActivationPersistenceCore.persist(PACKAGE, 0, local, root), "Local package binding");
++        require(root.writes == 0, "Wrong-package proof never writes");
++    }
++
++    @Test public void testRootScriptRejectsUntrustedPayloadAndUser() {
++        for (String receipt : new String[] {"\"; touch /tmp/untrusted", "", null}) {
++            boolean rejected = false;
++            try { ActivationRootScript.write(0, receipt); }
++            catch (IllegalArgumentException expected) { rejected = true; }
++            require(rejected, "Untrusted shell payload rejected");
++        }
++        boolean rejected = false;
++        try { ActivationRootScript.read(-1); }
++        catch (IllegalArgumentException expected) { rejected = true; }
++        require(rejected, "Negative user rejected");
++    }
++
++    /** Host checks can remove only the JUnit import/annotations and invoke the identical methods. */
++    public static void main(String[] args) throws Exception {
++        if (args.length == 2 && args[0].equals("--scripts")) {
++            Path dir = Path.of(args[1]);
++            Files.createDirectories(dir);
++            Files.writeString(dir.resolve("read.sh"), ActivationRootScript.read(0), StandardCharsets.US_ASCII);
++            Files.writeString(dir.resolve("write.sh"), ActivationRootScript.write(0,
++                    ActivationPersistenceCore.encode(PACKAGE, 0, DIGEST)), StandardCharsets.US_ASCII);
++            return;
++        }
++        int count = 0;
++        ActivationPersistenceCoreTest suite = new ActivationPersistenceCoreTest();
++        for (Method method : ActivationPersistenceCoreTest.class.getDeclaredMethods()) {
++            if (method.getName().startsWith("test") && method.getParameterCount() == 0) {
++                method.invoke(suite);
++                count++;
++            }
++        }
++        System.out.println("Pure activation checks passed: " + count);
++    }
++}
+diff --git a/manager/app/src/test/java/me/weishu/kernelsu/mok/MokStealthRecoveryPolicyTest.kt b/manager/app/src/test/java/me/weishu/kernelsu/mok/MokStealthRecoveryPolicyTest.kt
+new file mode 100644
+--- /dev/null
++++ b/manager/app/src/test/java/me/weishu/kernelsu/mok/MokStealthRecoveryPolicyTest.kt
+@@ -0,0 +1,125 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++package me.weishu.kernelsu.mok
++
++import org.junit.Assert.*
++import org.junit.Test
++
++class MokStealthRecoveryPolicyTest {
++    private val policy = MokStealthRecoveryPolicy
++
++    @Test fun missingAppDataOnlyRecordsExistingHiddenState() {
++        assertEquals(MokStealthRecoveryPolicy.Action.REMEMBER, policy.decide(1, false))
++        assertEquals(MokStealthRecoveryPolicy.Action.NO_CHANGE, policy.decide(1, true))
++        // Losing app preferences again must still preserve the persistent choice.
++        assertEquals(MokStealthRecoveryPolicy.Action.REMEMBER, policy.decide(1, false))
++    }
++
++    @Test fun startupWaitsForAnUnknownKernelInsteadOfClearingIt() {
++        for (state in listOf(-1, -13, 2)) {
++            assertEquals(MokStealthRecoveryPolicy.Action.RETRY_LATER, policy.decide(state, false))
++        }
++        assertEquals(MokStealthRecoveryPolicy.Action.REMEMBER, policy.decide(0, false))
++    }
++
++    @Test fun transientReadFailurePreservesVerifiedHiddenSession() {
++        assertEquals(1, policy.observedState(-1, 1))
++        assertEquals(1, policy.observedState(-13, 1))
++        assertEquals(-1, policy.observedState(-1, -1))
++    }
++
++    @Test fun webDisableOverridesEarlierHiddenObservationImmediately() {
++        val afterWebDisable = policy.observedState(0, 1)
++        assertEquals(0, afterWebDisable)
++        assertEquals(0, policy.observedState(-1, afterWebDisable))
++        assertEquals(1, policy.observedState(1, afterWebDisable))
++    }
++
++    @Test fun launcherPinCannotRevealHiddenOrUnconfirmedKernel() {
++        assertTrue(policy.canReveal(0))
++        for (state in listOf(1, -1, -13, 2)) assertFalse(policy.canReveal(state))
++    }
++
++    @Test fun existingHiddenFlagNeedsNoNewActivationReceiptOrWrite() {
++        assertEquals(MokStealthRecoveryPolicy.EnableResult.ENABLED, policy.enable(
++            readState = { 1 },
++            persistActivation = { error("Existing hidden state must be preserved") },
++            prepareChoice = { error("No new local intent is needed") },
++            writeEnabled = { error("No kernel write is needed") },
++            recordResult = { error("No enable attempt occurred") },
++        ))
++    }
++
++    @Test fun unknownKernelCannotStartAnEnableTransaction() {
++        for (state in listOf(-1, -13, 2)) {
++            assertEquals(MokStealthRecoveryPolicy.EnableResult.UNKNOWN_STATE, policy.enable(
++                readState = { state },
++                persistActivation = { error("Unknown state must not start migration") },
++                prepareChoice = { error("Unknown state must not save intent") },
++                writeEnabled = { error("Unknown state must not write the kernel") },
++                recordResult = { error("No enable attempt occurred") },
++            ))
++        }
++    }
++
++    @Test fun activationReceiptFailureStopsBeforeLocalIntentAndKernelWrite() {
++        assertEquals(MokStealthRecoveryPolicy.EnableResult.ACTIVATION_NOT_PERSISTED, policy.enable(
++            readState = { 0 }, persistActivation = { false },
++            prepareChoice = { error("Activation must be durable first") },
++            writeEnabled = { error("Activation must be durable first") },
++            recordResult = { error("No enable attempt occurred") },
++        ))
++    }
++
++    @Test fun failedIntentSavePreventsKernelWrite() {
++        assertEquals(MokStealthRecoveryPolicy.EnableResult.CHOICE_NOT_SAVED, policy.enable(
++            readState = { 0 }, persistActivation = { true }, prepareChoice = { false },
++            writeEnabled = { error("Intent save must succeed before enabling") },
++            recordResult = { error("No enable attempt occurred") },
++        ))
++    }
++
++    @Test fun durableReceiptAndIntentPrecedeEnableAndReadback() {
++        val events = mutableListOf<String>()
++        var kernelState = 0
++        val result = policy.enable(
++            readState = { events += "read:$kernelState"; kernelState },
++            persistActivation = { events += "receipt"; true },
++            prepareChoice = { events += "intent"; true },
++            writeEnabled = { events += "enable"; kernelState = 1; true },
++            recordResult = { events += "result:$it" },
++        )
++        assertEquals(MokStealthRecoveryPolicy.EnableResult.ENABLED, result)
++        assertEquals(listOf("read:0", "receipt", "intent", "enable", "read:1", "result:true"), events)
++    }
++
++    @Test fun failedWriteDoesNotClaimSuccessOrAttemptADisableRollback() {
++        val events = mutableListOf<String>()
++        var reads = 0
++        val result = policy.enable(
++            readState = { reads++; if (reads == 1) 0 else 1 },
++            persistActivation = { true }, prepareChoice = { true },
++            writeEnabled = { events += "enable"; false },
++            recordResult = { events += "result:$it" },
++        )
++        assertEquals(MokStealthRecoveryPolicy.EnableResult.NOT_CONFIRMED, result)
++        assertEquals(2, reads)
++        assertEquals(listOf("enable", "result:false"), events)
++    }
++
++    @Test fun offOrUnknownReadbackCannotClaimAnEnableSucceeded() {
++        for (readback in listOf(0, -1, -13)) {
++            var reads = 0
++            var reported: Boolean? = null
++            var writes = 0
++            val result = policy.enable(
++                readState = { reads++; if (reads == 1) 0 else readback },
++                persistActivation = { true }, prepareChoice = { true },
++                writeEnabled = { writes++; true },
++                recordResult = { reported = it },
++            )
++            assertEquals(MokStealthRecoveryPolicy.EnableResult.NOT_CONFIRMED, result)
++            assertEquals(false, reported)
++            assertEquals(1, writes)
++        }
++    }
++}

@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "baseline_source_sha256": "6517fe937c4207e6f74c1d69e2c6f8c1180c5a0c5eb70400ef5b43a35b04007f",
+  "patch_sha256": "50b624310c89e24e0521720cb48114d97e5c45de8022cf89175c0d3c963bd066",
+  "changed_files": [
+    {
+      "path": "manager/app/src/main/java/me/weishu/kernelsu/mok/ActivationCore.java",
+      "before_sha256": "51e173e6157b4c08327c8813df967f669e06a9aacbaacee80393b8b644656754",
+      "after_sha256": "725486aede78945a1036adeb8b85acc3491efa5a873dfa05c07068bb65bdf526"
+    },
+    {
+      "path": "manager/app/src/main/java/me/weishu/kernelsu/mok/ActivationPersistenceCore.java",
+      "before_sha256": null,
+      "after_sha256": "3e35a76b1695ecd453b5fd42fa33097bd003ef94df2beae34510f20cc3670798"
+    },
+    {
+      "path": "manager/app/src/main/java/me/weishu/kernelsu/mok/ActivationRootScript.java",
+      "before_sha256": null,
+      "after_sha256": "1c858eda8beeb40d8699f7f79a4e10caa19922db21ed725a92738a5599ba4999"
+    },
+    {
+      "path": "manager/app/src/main/java/me/weishu/kernelsu/mok/MokActivation.java",
+      "before_sha256": "dc3cddc09d37f12fdfefebf2f175a1f179cd4c184cc06e2798db8c91f75bca79",
+      "after_sha256": "693b70090e16cdb2a8b0e51af3a526e597593ced2e0d620eb91fc74a8e6b34e0"
+    },
+    {
+      "path": "manager/app/src/main/java/me/weishu/kernelsu/mok/MokActivationRootStore.kt",
+      "before_sha256": null,
+      "after_sha256": "ea770a701a6d1bf3aaee8d5597c9d83d96936800b13269fb6baefd431ab1fcff"
+    },
+    {
+      "path": "manager/app/src/main/java/me/weishu/kernelsu/mok/MokDisguise.kt",
+      "before_sha256": "4c9a9d42daeabcf62d77f8ed9a33c9010e424a6d6b419f406b9ee00e68fe625e",
+      "after_sha256": "0673ad814f0f889aab1f16e7291e5b310f5130ff44776c55214f0b59f8ab8bc5"
+    },
+    {
+      "path": "manager/app/src/main/java/me/weishu/kernelsu/mok/MokDisplayState.kt",
+      "before_sha256": "6363deb4bddd55092205b8cfa31284f0cdf2abcc11a77df5dbf991c6af65caeb",
+      "after_sha256": "9a67ff0dcc89027c4ccdf1d3853dce735b1208499098bd2a84427b214ca382e1"
+    },
+    {
+      "path": "manager/app/src/main/java/me/weishu/kernelsu/mok/MokLoginActivity.kt",
+      "before_sha256": "9d7ecbdb18b550fce9937c63c8303503cfe5d38c6dc10515924fc78709bbe8e0",
+      "after_sha256": "bc207a1376be16ec4c0079088c0d49b0086c28f83bf1f985f5d60bb384982f8b"
+    },
+    {
+      "path": "manager/app/src/main/java/me/weishu/kernelsu/mok/MokStealthRecovery.kt",
+      "before_sha256": "b3f953cf5ec375551e1c2204f6f2073a2953fe5dbd902e844ed7c48a0a97721d",
+      "after_sha256": "23141b537f46e87624f5fc6dde699a4d7b9c8506163c8eb39a7b9164f956941e"
+    },
+    {
+      "path": "manager/app/src/main/java/me/weishu/kernelsu/mok/MokStealthRecoveryPolicy.kt",
+      "before_sha256": "7c3ae659e1802c3a75bb9f291efbb41f3d2272826a1202d6e98ecae63c7e18a9",
+      "after_sha256": "d6c52b56ec33370ce8c2d4f4ba93b1fc9b3be5c704a626662e91355279156051"
+    },
+    {
+      "path": "manager/app/src/main/java/me/weishu/kernelsu/mok/MokWebRecovery.kt",
+      "before_sha256": "9de0dc2be5a43545af1befa41c0b2aa058fd144623447070fbe43f3290d722ca",
+      "after_sha256": null
+    },
+    {
+      "path": "manager/app/src/main/java/me/weishu/kernelsu/mok/MoksuExtrasActivity.kt",
+      "before_sha256": "db44c5f25932d92ebcce4421f1a69e10cea71cec3f19160925a73d4f941a098a",
+      "after_sha256": "38444fee0a965ebe3fcd4869a01f64ee952bce970693d6e35eab774710a1b61e"
+    },
+    {
+      "path": "manager/app/src/main/java/me/weishu/kernelsu/ui/MainActivity.kt",
+      "before_sha256": "fffe4deab0b1fd3a9a69bbefe48e16c5a82c741e84b530821e42d3b8fe3a2590",
+      "after_sha256": "c9260da88987df4a0405bf61e0a5048b956adac7e6bc2327a37012068857c581"
+    },
+    {
+      "path": "manager/app/src/test/java/me/weishu/kernelsu/mok/ActivationPersistenceCoreTest.java",
+      "before_sha256": null,
+      "after_sha256": "5b1819cf96a0ba1b37750cfe40ab8904552682d47e229ad6d27ec0fbbce69c21"
+    },
+    {
+      "path": "manager/app/src/test/java/me/weishu/kernelsu/mok/MokStealthRecoveryPolicyTest.kt",
+      "before_sha256": null,
+      "after_sha256": "fe92ff5f256f2bf6ee02b217270e0ead19a4f489238eec5e4f12f980baf62e18"
+    }
+  ],
+  "required_test_suites": [
+    "me.weishu.kernelsu.mok.MokInputPresentationTest",
+    "me.weishu.kernelsu.mok.ActivationPersistenceCoreTest",
+    "me.weishu.kernelsu.mok.MokStealthRecoveryPolicyTest"
+  ]
+}
