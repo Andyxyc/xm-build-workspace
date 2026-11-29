@@ -73,7 +73,7 @@ final class OneTapAnswer {
         TextView button = new TextView(activity);
         button.setId(VIEW_ID);
         button.setText("接听");
-        button.setTextSize(27);
+        button.setTextSize(33);
         button.setTypeface(Typeface.DEFAULT_BOLD);
         button.setGravity(Gravity.CENTER);
         button.setTextColor(Color.WHITE);
@@ -82,10 +82,15 @@ final class OneTapAnswer {
         button.setFocusable(true);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.rgb(18, 152, 73));
-        bg.setCornerRadius(dp(activity, 30));
+        bg.setCornerRadius(dp(activity, 40));
         button.setBackground(bg);
+        // 仅覆盖屏幕右侧区域；左边系统拒接按钮始终保持可点。
+        int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
+        int buttonWidth = Math.min(dp(activity, 208),
+                Math.max(dp(activity, 164), Math.round(screenWidth * 0.51f)));
         FrameLayout.LayoutParams layout = new FrameLayout.LayoutParams(
-                dp(activity, 178), dp(activity, 70), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+                buttonWidth, dp(activity, 96), Gravity.BOTTOM | Gravity.END);
+        layout.rightMargin = dp(activity, 9);
         layout.bottomMargin = dp(activity, 128);
         button.setElevation(dp(activity, 16));
         button.setOnClickListener(v -> answer(activity));

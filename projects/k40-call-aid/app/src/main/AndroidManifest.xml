@@ -8,7 +8,7 @@
     <application
         android:allowBackup="false"
         android:hasCode="true"
-        android:label="长辈来电助手"
+        android:label="长辈来电助手·新版"
         android:supportsRtl="true">
         <activity
             android:name=".MainActivity"
@@ -19,7 +19,7 @@
             </intent-filter>
         </activity>
         <meta-data android:name="xposedmodule" android:value="true"/>
-        <meta-data android:name="xposeddescription" android:value="来电全屏、单击接听和联系人姓名播报"/>
+        <meta-data android:name="xposeddescription" android:value="来电全屏、右侧接听和联系人姓名播报"/>
         <meta-data android:name="xposedminversion" android:value="82"/>
     </application>
 </manifest>

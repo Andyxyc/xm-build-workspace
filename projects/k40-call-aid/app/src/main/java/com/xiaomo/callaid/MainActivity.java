@@ -1,111 +1,150 @@
 package com.xiaomo.callaid;
 
 import android.app.Activity;
-import android.os.Bundle;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.media.AudioAttributes;
+import android.os.Bundle;
+import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.view.Gravity;
 import android.view.ViewGroup;
-import java.util.Locale;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
-/** 简明大字体语音引擎试听页；不需要额外电话或联系人权限。 */
+/** 字体较大的来电语音测试页。 */
 public final class MainActivity extends Activity {
-    private TextToSpeech tts;
-    private boolean ready;
+    private final ChineseTts voice = new ChineseTts();
     private TextView state;
+    private TextView listenButton;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         LinearLayout root = new LinearLayout(this);
-        root.setPadding(dp(24), dp(36), dp(24), dp(24));
+        root.setPadding(dp(22), dp(34), dp(22), dp(26));
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.WHITE);
 
-        TextView heading = text("长辈来电助手", 28, true);
+        TextView heading = text("长辈来电助手", 30, true);
         root.addView(heading);
-        TextView description = text(
-                "来电时显示大绿色接听键，轻点即可接听。\n\n来电姓名播报使用系统中文语音引擎；首次使用请先试听。",
-                22, false);
-        LinearLayout.LayoutParams desc = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        desc.topMargin = dp(22);
-        root.addView(description, desc);
+        TextView desc = text("来电时轻点右侧绿色接听键。\n"
+                + "通讯录中的备注将通过中文语音播报。", 23, false);
+        add(root, desc, 24);
 
-        state = text("正在检查中文语音...", 20, false);
-        LinearLayout.LayoutParams statusLayout = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        statusLayout.topMargin = dp(32);
-        root.addView(state, statusLayout);
+        state = text("正在检查手机语音服务…", 22, false);
+        add(root, state, 26);
 
-        TextView tryButton = text("试听播报", 25, true);
-        tryButton.setGravity(Gravity.CENTER);
-        tryButton.setTextColor(Color.WHITE);
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(Color.rgb(18, 152, 73));
-        background.setCornerRadius(dp(24));
-        tryButton.setBackground(background);
-        tryButton.setOnClickListener(v -> {
-            if (!ready || tts == null) {
-                state.setText("中文语音未就绪，请在系统设置中检查文字转语音");
+        listenButton = action("试听播报", 26, Color.rgb(18, 152, 73));
+        listenButton.setOnClickListener(v -> {
+            if (voice.isScanning()) {
+                state.setText("正在检测中文语音引擎，请稍后再点");
                 return;
             }
-            int outcome = tts.speak("家人来电话了，请点击绿色接听按钮",
-                    TextToSpeech.QUEUE_FLUSH, null, "self-test");
-            state.setText(outcome == TextToSpeech.SUCCESS ?
-                    "已发送试听请求，请检查铃声音量" : "试听失败，请检查语音引擎");
+            if (!voice.isReady()) {
+                state.setText("当前没有可用中文语音，请先重试检测或安装语音数据");
+                return;
+            }
+            if (voice.speak("家人来电话了，请点击绿色接听按钮", "self-test")) {
+                state.setText("已发送试听，请确认是否听到声音；未听到请检查铃声音量");
+            } else {
+                state.setText("试听失败，请重新检查语音引擎");
+            }
         });
-        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(76));
-        buttonParams.topMargin = dp(22);
-        root.addView(tryButton, buttonParams);
-        setContentView(root);
+        add(root, listenButton, 18);
 
-        tts = new TextToSpeech(this, result -> runOnUiThread(() -> {
-            if (result != TextToSpeech.SUCCESS || tts == null) {
-                state.setText("语音引擎初始化失败");
-                return;
+        TextView retry = action("重新检查语音", 23, Color.rgb(42, 93, 144));
+        retry.setOnClickListener(v -> startDetect());
+        add(root, retry, 16);
+
+        TextView install = action("安装中文语音数据", 22, Color.rgb(96, 103, 111));
+        install.setOnClickListener(v -> {
+            try {
+                Intent intent = new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA);
+                if (intent.resolveActivity(getPackageManager()) == null) {
+                    state.setText("未找到语音数据安装界面，请先安装支持中文的 TTS 引擎");
+                    return;
+                }
+                startActivity(intent);
+            } catch (Throwable e) {
+                state.setText("无法打开语音数据安装界面，请检查系统 TTS 设置");
             }
-            int lang = tts.setLanguage(Locale.SIMPLIFIED_CHINESE);
-            if (lang == TextToSpeech.LANG_NOT_SUPPORTED ||
-                    lang == TextToSpeech.LANG_MISSING_DATA) {
-                state.setText("缺少中文语音包，请安装中文 TTS");
-                return;
-            }
-            tts.setSpeechRate(0.92f);
-            tts.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build());
-            ready = true;
-            state.setText("中文语音已就绪，可以试听");
+        });
+        add(root, install, 14);
+
+        TextView settings = action("打开语音设置", 22, Color.rgb(96, 103, 111));
+        settings.setOnClickListener(v -> openSettings());
+        add(root, settings, 14);
+
+        TextView tip = text("建议先检查试听，再用另一部手机拨打联系人号码，"
+                + "确认来电报备注、接通后立即停止。", 18, false);
+        add(root, tip, 24);
+
+        setContentView(root);
+        startDetect();
+    }
+
+    private void startDetect() {
+        voice.start(this, (message, ready) -> runOnUiThread(() -> {
+            if (state != null) state.setText(message);
         }));
     }
 
-    private TextView text(String value, int sp, boolean bold) {
-        TextView view = new TextView(this);
-        view.setText(value);
-        view.setTextColor(Color.BLACK);
-        view.setTextSize(sp);
-        view.setLineSpacing(dp(4), 1.0f);
-        if (bold) view.setTypeface(Typeface.DEFAULT_BOLD);
-        return view;
+    private void openSettings() {
+        // OEM 设置页面动作不统一，先试常见 TTS 设置，再退回系统辅助功能。
+        try {
+            Intent intent = new Intent("com.android.settings.TTS_SETTINGS");
+            if (intent.resolveActivity(getPackageManager()) != null) {
+                startActivity(intent);
+                return;
+            }
+        } catch (Throwable ignored) {}
+        try {
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            state.setText("在系统辅助功能里查找“文字转语音输出”");
+        } catch (ActivityNotFoundException e) {
+            state.setText("当前系统无法打开语音设置页面");
+        }
     }
 
-    private int dp(int val) {
-        return Math.round(getResources().getDisplayMetrics().density * val);
+    private TextView text(String content, int sp, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(content);
+        t.setTextColor(Color.rgb(28, 31, 36));
+        t.setTextSize(sp);
+        t.setLineSpacing(dp(5), 1f);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    private TextView action(String label, int sp, int color) {
+        TextView t = text(label, sp, true);
+        t.setTextColor(Color.WHITE);
+        t.setGravity(Gravity.CENTER);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(dp(22));
+        t.setBackground(bg);
+        t.setMinHeight(dp(66));
+        t.setClickable(true);
+        t.setFocusable(true);
+        return t;
+    }
+
+    private void add(LinearLayout parent, TextView view, int topDp) {
+        LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        layout.topMargin = dp(topDp);
+        parent.addView(view, layout);
+    }
+
+    private int dp(int value) {
+        return Math.round(getResources().getDisplayMetrics().density * value);
     }
 
     @Override protected void onDestroy() {
-        if (tts != null) {
-            tts.stop();
-            tts.shutdown();
-            tts = null;
-        }
+        voice.shutdown();
         super.onDestroy();
     }
 }
