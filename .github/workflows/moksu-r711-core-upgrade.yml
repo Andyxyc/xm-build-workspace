@@ -37,10 +37,11 @@ jobs:
           mkdir -p out
           python3 -m py_compile config/moksu/r711/prepare_r711.py config/moksu/r711/restore_source.py config/moksu/r711/package.py
           python3 config/moksu/r711/prepare_r711.py source config old 2>&1 | tee out/source-upgrade.log
+          python3 config/moksu/r711/apply_lint_compat.py source config/moksu/r711/rust-lint-compat.patch config/moksu/r711/lint-compat-hashes.json 2>&1 | tee out/source-compat.log
           node --check source/userspace/ksud/assets/webadmin/app.js
           test "$(git -C source rev-parse 339c2ac700e71ed2f33067dab137fc5a74b56725)" = 339c2ac700e71ed2f33067dab137fc5a74b56725
           test "$(git -C source rev-list --count 339c2ac700e71ed2f33067dab137fc5a74b56725)" = 2741
-          cp source/R711-core-upgrade.json source/R711-baseline-check.json source/R710-input-checks.json out/
+          cp source/R711-core-upgrade.json source/R711-baseline-check.json source/R710-input-checks.json source/R711-toolchain-compat.json out/
           cp config/moksu/r711/restore_source.py out/
           tar --exclude=.git --exclude=__pycache__ -czf out/moksu-r711-build-config.tar.gz -C config moksu .github
           git -C config rev-parse HEAD > out/build-config-commit.txt

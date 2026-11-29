@@ -102,7 +102,7 @@ def main():
                 continue
             assert check.read(name) == original.read(name), name
             preserved += 1
-    for name in ("R711-core-upgrade.json", "R711-baseline-check.json", "R710-input-checks.json", "moksu-r711-source.tar.gz", "moksu-r711-build-config.tar.gz", "build-config-commit.txt"):
+    for name in ("R711-core-upgrade.json", "R711-baseline-check.json", "R710-input-checks.json", "R711-toolchain-compat.json", "moksu-r711-source.tar.gz", "moksu-r711-build-config.tar.gz", "build-config-commit.txt"):
         shutil.copy2(Path("input", name), out / name)
     shutil.copytree("android/unit-test-results", out / "unit-test-results", dirs_exist_ok=True)
     shutil.copy2("android/source-restore.json", out / "manager-source-verification.json")

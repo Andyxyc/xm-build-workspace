@@ -1,0 +1,194 @@
+--- a/userspace/ksud/src/ksucalls.rs
++++ b/userspace/ksud/src/ksucalls.rs
+@@ -642,7 +642,7 @@
+ 
+ pub fn set_app_profile(profile:&ksu_uapi::app_profile)->anyhow::Result<()> {
+     let mut cmd:ksu_uapi::ksu_set_app_profile_cmd=unsafe {std::mem::zeroed()};
+-    cmd.profile=*profile;
++    cmd.profile = *profile;
+     ksuctl_profile(ksu_uapi::KSU_IOCTL_SET_APP_PROFILE,&raw mut cmd)
+         .map_err(|e| anyhow::anyhow!("内核写入权限失败: {e}"))?;
+     Ok(())
+@@ -652,13 +652,9 @@
+     let bytes: Vec<u8> = buf
+         .iter()
+         .take_while(|c| **c != 0)
+-        // ⚠️ `libc::c_char` 在 aarch64 上是 u8、在 x86_64 上是 **i8**。
+-        //    原来直接 `.copied().collect::<Vec<u8>>()`，于是 x86_64 target **编不过**
+-        //    （E0277: Vec<u8> cannot be built from i8）—— 本项目的 x86_64 ksud 一直是
+-        //    上游编译的旧产物。2026-09-20「彻底切割」需要重编 x86_64 那份（否则
+-        //    APK 里的 x86_64 libksud.so 还带着旧包名/旧路径），顺手把这一行修好：
+-        //    `as u8` 在 aarch64 上是恒等转换，不影响 arm64 行为。
+-        .map(|c| *c as u8)
++        // libc::c_char 在 aarch64 上是 u8、在 x86_64 上是 i8。
++        // 取单字节原始表示，在两种架构上都保留原来的八位数据。
++        .map(|c| c.to_ne_bytes()[0])
+         .collect();
+     String::from_utf8_lossy(&bytes).to_string()
+ }
+--- a/userspace/ksud/src/module.rs
++++ b/userspace/ksud/src/module.rs
+@@ -1479,7 +1479,7 @@
+         // 应用名：自己解析 APK 里的 `<application android:label>`（拿不到就退回包名）
+         let app_label = apks
+             .get(pkg)
+-            .and_then(|p| None::<String>)
++            .and(None::<String>)
+             .unwrap_or_else(|| pkg.to_string());
+         out.push(serde_json::json!({
+             "packageName": pkg,
+--- a/userspace/ksud/src/webadmin.rs
++++ b/userspace/ksud/src/webadmin.rs
+@@ -592,19 +592,20 @@
+                     String::from_utf8(result.stdout).ok()
+                 } else { None })
+                 .and_then(|text| browser_in_foreground(&text));
+-            if let Some(browser) = fg {
+-                if was_foreground != Some(browser) && last_launch.elapsed() > Duration::from_secs(22) {
+-                    let url = url_with(port, &cfg.token);
+-                    // No shell interpolation: arguments are passed directly to am.
+-                    // Access token may appear briefly in the Android activity intent;
+-                    // this is why the feature defaults to OFF and supports reset-token.
+-                    let started = Command::new("/system/bin/am")
+-                        .args(["start", "--user", "0", "-a", "android.intent.action.VIEW",
+-                               "-p", browser, "-d", &url])
+-                        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
+-                        .status();
+-                    if started.is_ok_and(|s| s.success()) { last_launch = Instant::now(); }
+-                }
++            if let Some(browser) = fg
++                && was_foreground != Some(browser)
++                && last_launch.elapsed() > Duration::from_secs(22)
++            {
++                let url = url_with(port, &cfg.token);
++                // No shell interpolation: arguments are passed directly to am.
++                // Access token may appear briefly in the Android activity intent;
++                // this is why the feature defaults to OFF and supports reset-token.
++                let started = Command::new("/system/bin/am")
++                    .args(["start", "--user", "0", "-a", "android.intent.action.VIEW",
++                           "-p", browser, "-d", &url])
++                    .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
++                    .status();
++                if started.is_ok_and(|s| s.success()) { last_launch = Instant::now(); }
+             }
+             was_foreground = fg;
+             std::thread::sleep(Duration::from_millis(1600));
+@@ -919,7 +920,7 @@
+                     return Err("访问密钥必须是 64 位十六进制字符".to_string());
+                 }
+                 // Reject trivially weak repeated patterns. Use random-generated key by default.
+-                let n=candidate.as_bytes().chunks_exact(2)
++                let n=candidate.as_bytes().as_chunks::<2>().0.iter()
+                    .map(|p| std::str::from_utf8(p).unwrap_or(""))
+                    .collect::<std::collections::HashSet<_>>().len();
+                 if n < 12 {return Err("此密钥过于简单，请生成强随机密钥".to_string());}
+@@ -954,9 +955,9 @@
+         }
+         "/api/appearance/sync" => {
+             require_post!();
+-            let launcher = params.get("launcher").map(String::as_str).unwrap_or("");
+-            let calc = params.get("calculatorMethod").map(String::as_str).unwrap_or("");
+-            let calendar = params.get("calendarMethod").map(String::as_str).unwrap_or("");
++            let launcher = params.get("launcher").map_or("", String::as_str);
++            let calc = params.get("calculatorMethod").map_or("", String::as_str);
++            let calendar = params.get("calendarMethod").map_or("", String::as_str);
+             if !matches!(launcher,"normal"|"calculator"|"calendar")
+                 || !matches!(calc,"equal"|"double"|"hold")
+                 || !matches!(calendar,"month_hold"|"month_triple") {
+@@ -964,7 +965,7 @@
+             }
+             let now = std::time::SystemTime::now()
+                 .duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
+-            let mut guard = appearance_status().lock().unwrap_or_else(|e| e.into_inner());
++            let mut guard = appearance_status().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+             let uninstalled = params.get("uninstalled").map(String::as_str)==Some("1");
+             let disable_requested=guard.as_ref().is_some_and(|s|s.disable_requested) && uninstalled;
+             *guard = Some(ManagerAppearance {launcher:launcher.to_string(),uninstalled,
+@@ -1015,7 +1016,7 @@
+                     save_grant_rules(&rules).map_err(|e| e.to_string())
+                 }
+             };
+-            respond(&mut writer, 200, JSON, result_json(out.map(|_|"已保存".to_string())).as_bytes())
++            respond(&mut writer, 200, JSON, result_json(out.map(|()|"已保存".to_string())).as_bytes())
+         }
+         "/api/grant-rules/delete" => {
+             require_post!();
+@@ -1024,7 +1025,7 @@
+             let out = if rules.remove(&pkg).is_some() {
+                 save_grant_rules(&rules).map_err(|e| e.to_string())
+             } else { Err("没有此规则".to_string()) };
+-            respond(&mut writer, 200, JSON, result_json(out.map(|_|"已删除".to_string())).as_bytes())
++            respond(&mut writer, 200, JSON, result_json(out.map(|()|"已删除".to_string())).as_bytes())
+         }
+         "/api/grant-rules/apply" => {
+             require_post!();
+@@ -1048,7 +1049,7 @@
+         }
+         "/api/device/code" => {
+             require_post!();
+-            let value=params.get("code").map(String::as_str).unwrap_or("");
++            let value=params.get("code").map_or("", String::as_str);
+             respond(&mut writer,200,JSON,result_json(install_code_save(value)).as_bytes())
+         }
+         "/api/app/metadata" => {
+--- a/userspace/ksud/src/webadmin_ksud.rs
++++ b/userspace/ksud/src/webadmin_ksud.rs
+@@ -654,13 +654,13 @@
+             return Err("会话不存在或已过期".to_string());
+         };
+         let new_out = {
+-            let all = sess.stdout.lock().map(|b| b.clone()).unwrap_or_default();
++            let all = sess.stdout.lock().map_or_default(|b| b.clone());
+             let from = sess.out_cursor.min(all.len());
+             sess.out_cursor = all.len();
+             all[from..].to_string()
+         };
+         let new_err = {
+-            let all = sess.stderr.lock().map(|b| b.clone()).unwrap_or_default();
++            let all = sess.stderr.lock().map_or_default(|b| b.clone());
+             let from = sess.err_cursor.min(all.len());
+             sess.err_cursor = all.len();
+             all[from..].to_string()
+@@ -842,7 +842,7 @@
+         u8::from(cfg.enabled),
+         pid,
+         real_port,
+-        std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default(),
++        std::env::current_exe().map_or_default(|p| p.display().to_string()),
+         extra
+     );
+     let _ = std::fs::write(STATUS_PATH, text);
+@@ -1063,8 +1063,7 @@
+     let exe = ksud_exe();
+     let disk_sha = exe
+         .as_ref()
+-        .map(|e| file_sha(e).unwrap_or_default())
+-        .unwrap_or_default();
++        .map_or_default(|e| file_sha(e).unwrap_or_default());
+     let same = webadmin::ksud_same(&running.bin_sha, &disk_sha);
+ 
+     // ③ 端口对不对？首选端口空着的话，就该待在首选端口上（这样地址才是那个固定地址）
+@@ -1321,8 +1320,7 @@
+ 
+ fn kernel_release() -> String {
+     std::fs::read_to_string("/proc/sys/kernel/osrelease")
+-        .map(|s| s.trim().to_string())
+-        .unwrap_or_default()
++        .map_or_default(|s| s.trim().to_string())
+ }
+ 
+ /// 从 uname 推 KMI（如 5.10.198-android12-9-… → android12-5.10）
+@@ -1390,12 +1388,11 @@
+     module::list_modules_json()
+         .ok()
+         .and_then(|t| serde_json::from_str::<Vec<serde_json::Map<String, Value>>>(&t).ok())
+-        .map(|v| {
++        .map_or_default(|v| {
+             v.iter()
+                 .filter_map(|m| m.get("id").and_then(|i| i.as_str()).map(str::to_string))
+                 .collect()
+         })
+-        .unwrap_or_default()
+ }
+ 
+ /// uid → 包名（读 /data/system/packages.list，ksud 是 root 读得到）

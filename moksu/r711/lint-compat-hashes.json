@@ -1,0 +1,22 @@
+[
+  {
+    "path": "userspace/ksud/src/ksucalls.rs",
+    "before_sha256": "94c3a29fd6f1845f313763412aebbc79c6c226df1afa2cb56e3354ac60870d59",
+    "after_sha256": "82d0be7f91af29128642d7677352c5ed39d5457207bf157c5c35ba1ccd4cf877"
+  },
+  {
+    "path": "userspace/ksud/src/module.rs",
+    "before_sha256": "5e7dfbdefb17e8a21cae8bba7abe06555cb1634f81b054b7054cfcfb79a8b93f",
+    "after_sha256": "eb9bdc084438b34e5696e2c94bfb85a1f4d038a9ad1fc0e0912d25a1e448f08d"
+  },
+  {
+    "path": "userspace/ksud/src/webadmin.rs",
+    "before_sha256": "b5aee74b14459db5b42f21cfb80519e5f8057cdd9c2cb5ad274e2e321f5863ef",
+    "after_sha256": "7e4066308d53ba32c8eb310634422016583071ec520529eae312a6b891f067f1"
+  },
+  {
+    "path": "userspace/ksud/src/webadmin_ksud.rs",
+    "before_sha256": "9150b5fc747821c1618ac5528c3eeb434ed1f787bdcfe68679be67df62d2333e",
+    "after_sha256": "f2dca9b35faded3ced2e2909aea4d6ac90d078e13f0b6596506308535fcd6d5f"
+  }
+]
