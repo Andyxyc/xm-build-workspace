@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "common_commit": "cfe96e1b603c6dbc4e916e54e30ef4b984326e0a",
+  "sukisu_commit": "ffb4837561e5a9d723b77199b130adf864da1b9d",
+  "ddk_image": "ghcr.io/ylarod/ddk-min:android15-6.6-20260828@sha256:51159bc935c75a282fc65bc87e02f16bd098d1cdf55dc558c4fdd0fcf7a132e2",
+  "clang": "r510928",
+  "version_code": 41184,
+  "version_full": "v4.3.0-r2-ffb48375@main",
+  "kmi_branch": "android15-6.6",
+  "kmi_generation": 8,
+  "make_localversion": "-android15-8",
+  "stock_exports_count": 9116,
+  "reuse_inputs": "ci/lkm/source-lock.json and its pinned gzip inputs/patches",
+  "status": "diagnostic full ACK build; not an OEM source reconstruction or device-verified release",
+  "kpm": "Compile CONFIG_KPM=y ABI2 client. Raw Image still requires the previously pinned KernelPatch ABI2 binary patch before packaging.",
+  "susfs": "Retain separate previously built SUSFS 2.3 LKM; runtime compatibility needs independent validation.",
+  "required_init_boot": "Use exact stock init_boot with genuine Built-in kernel; do not also load previous kernelsu.ko.",
+  "missing_oem_implementations": [
+    "CONFIG_BLOCK_HYBRID_UFS",
+    "CONFIG_F2FS_FS_HYBRID_UFS",
+    "CONFIG_F2FS_VIP_FILE",
+    "CONFIG_SCSI_DISCARD",
+    "CONFIG_SCSI_FASTDISCARD"
+  ]
+}

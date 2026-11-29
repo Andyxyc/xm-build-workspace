@@ -1,0 +1,100 @@
+{
+  "checks": [
+    {
+      "check": "all 9116 CRCs match",
+      "passed": true
+    },
+    {
+      "check": "wrong LZ4 CRC rejected",
+      "passed": true
+    },
+    {
+      "check": "missing export rejected",
+      "passed": true
+    },
+    {
+      "check": "same name in loadable module does not satisfy builtin export",
+      "passed": true
+    },
+    {
+      "check": "duplicate export rejected",
+      "passed": true
+    },
+    {
+      "check": "known config differences accepted and documented",
+      "passed": true
+    },
+    {
+      "check": "CONFIG_CFI_CLANG unsafe deviation rejected",
+      "passed": true
+    },
+    {
+      "check": "CONFIG_KPM unsafe deviation rejected",
+      "passed": true
+    },
+    {
+      "check": "CONFIG_FTRACE_SYSCALLS unsafe deviation rejected",
+      "passed": true
+    },
+    {
+      "check": "CONFIG_MODULE_SIG_PROTECT unsafe deviation rejected",
+      "passed": true
+    },
+    {
+      "check": "CLI no arguments rejects before build",
+      "passed": true
+    },
+    {
+      "check": "CLI empty work rejects before build",
+      "passed": true
+    },
+    {
+      "check": "CLI root target rejects before build",
+      "passed": true
+    },
+    {
+      "check": "CLI same dirs rejects before build",
+      "passed": true
+    },
+    {
+      "check": "CLI work whitespace rejects before build",
+      "passed": true
+    },
+    {
+      "check": "CLI work ampersand rejects before build",
+      "passed": true
+    },
+    {
+      "check": "CLI work exclamation rejects before build",
+      "passed": true
+    },
+    {
+      "check": "CLI output nested rejects before build",
+      "passed": true
+    },
+    {
+      "check": "CLI source nested rejects before build",
+      "passed": true
+    },
+    {
+      "check": "CLI existing source rejects before build",
+      "passed": true
+    },
+    {
+      "check": "CLI jobs zero rejects before build",
+      "passed": true
+    },
+    {
+      "check": "CLI jobs over cap rejects before build",
+      "passed": true
+    },
+    {
+      "check": "special output path is safely quoted at dependency preflight",
+      "passed": true
+    }
+  ],
+  "count": 23,
+  "full_compile_run_locally": false,
+  "android_device_tested": false,
+  "shellcheck_available": false
+}
