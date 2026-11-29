@@ -1,0 +1,23 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.xiaomo.tts.autoinit'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.xiaomo.tts.autoinit'
+        minSdk 26
+        targetSdk 33
+        versionCode 1
+        versionName '0.1.0-rc1'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    // Runtime Xposed API is provided by Vector, never bundled in this APK.
+    compileOnly 'de.robv.android.xposed:api:82'
+    testImplementation 'junit:junit:4.13.2'
+}
