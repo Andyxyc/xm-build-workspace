@@ -2,7 +2,6 @@ package com.xiaomo.callaid;
 
 import android.app.Activity;
 import android.content.Context;
-import de.robv.android.xposed.AndroidAppHelper;
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
@@ -97,8 +96,11 @@ public final class MainHook implements IXposedHookLoadPackage {
     private static Context contextOf(Object presenter) {
         Object value = field(presenter, "mContext");
         if (value instanceof Context) return (Context) value;
-        try { return AndroidAppHelper.currentApplication(); }
-        catch (Throwable ignored) { return null; }
+        try {
+            Class<?> at = Class.forName("android.app.ActivityThread");
+            Object app = XposedHelpers.callStaticMethod(at, "currentApplication");
+            return app instanceof Context ? (Context) app : null;
+        } catch (Throwable ignored) { return null; }
     }
 
     private static Object field(Object obj, String name) {
