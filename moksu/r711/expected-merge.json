@@ -1,0 +1,156 @@
+[
+  {
+    "path": "kernel/Kbuild",
+    "before_sha256": "f7a83b272dbe8f240c34a862e11da26578a24012125f52b90ca485a28428ddf6",
+    "upstream_sha256": "923325eaaed5872be68f565c75abd51c4cd34e6293f0b8844363119f986688e0",
+    "sha256": "22972acf12f1d1c06484c5740c485e91743c7310ffc96008498262c3a43fa3f2",
+    "preserved_customizations": true
+  },
+  {
+    "path": "kernel/feature/selinux_hide.c",
+    "before_sha256": "3534b82880a75edf9b55522cbee22677a5b576de9c053ef36c9dd595e319c7b0",
+    "upstream_sha256": "80cc400041b58f6aa70942b9be552e96545a0af152e09128f9c084daa35c84f1",
+    "sha256": "80cc400041b58f6aa70942b9be552e96545a0af152e09128f9c084daa35c84f1",
+    "preserved_customizations": false
+  },
+  {
+    "path": "kernel/hook/x86_64/syscall_hook.c",
+    "before_sha256": "c6973cb89d4ccefeec4b64b741ecaf30bbed5783c5ddb0626ba3953ba24d3225",
+    "upstream_sha256": "de075d20b985f36f72fd987d983aef0492fe39858303d66570f64568923c2c51",
+    "sha256": "de075d20b985f36f72fd987d983aef0492fe39858303d66570f64568923c2c51",
+    "preserved_customizations": false
+  },
+  {
+    "path": "kernel/include/arch.h",
+    "before_sha256": "21951ac6769665243ce5962a8e55a54d01c9738eff1c3d3babbdd6dd8563cbb9",
+    "upstream_sha256": "2315e3ac05d3fca643a3434f4269a691991e76b6a828250f7b15d1d9562a359c",
+    "sha256": "2315e3ac05d3fca643a3434f4269a691991e76b6a828250f7b15d1d9562a359c",
+    "preserved_customizations": false
+  },
+  {
+    "path": "kernel/include/util.h",
+    "before_sha256": "ea4bf9c3da2743d8c478435dfb53614b55b0718a05fce457085cccd2e4d1b3de",
+    "upstream_sha256": "88784a02e610c187dfc7e319c3bc771dff9182d728dad1c82dd8a39c21b4a50e",
+    "sha256": "88784a02e610c187dfc7e319c3bc771dff9182d728dad1c82dd8a39c21b4a50e",
+    "preserved_customizations": false
+  },
+  {
+    "path": "kernel/infra/symbol_resolver.c",
+    "before_sha256": "5322e21ebcf2a9afd09c62b24e03427a057a6778380b644bea2abf8693894a6f",
+    "upstream_sha256": "68fa1d0a5b0cfabfe87d30c75758d6118c6a92d8abdec78ef9f664b9d7136b8a",
+    "sha256": "68fa1d0a5b0cfabfe87d30c75758d6118c6a92d8abdec78ef9f664b9d7136b8a",
+    "preserved_customizations": false
+  },
+  {
+    "path": "kernel/selinux/inode.c",
+    "before_sha256": "1a1fda2b86bc64a5b49979fce0ff999f7fdf7fbbe0d894044fa33d3543be2565",
+    "upstream_sha256": "1bc993f08353ffd4dd5718d765e0c469719fbd1d94a5f45b1bd6a1f9e43f4dc0",
+    "sha256": "1bc993f08353ffd4dd5718d765e0c469719fbd1d94a5f45b1bd6a1f9e43f4dc0",
+    "preserved_customizations": false
+  },
+  {
+    "path": "kernel/selinux/rules.c",
+    "before_sha256": "c368437ce6d0f3d93a10ee46b107adec1dfcefeb022468c751179bc5e92aca5d",
+    "upstream_sha256": "c34be3febff1f00ab6568746bcc49d4717337fa7c3af561d42af66737ddd70a5",
+    "sha256": "c34be3febff1f00ab6568746bcc49d4717337fa7c3af561d42af66737ddd70a5",
+    "preserved_customizations": false
+  },
+  {
+    "path": "kernel/selinux/selinux.h",
+    "before_sha256": "a08749afcd3be45502ab1d38856f4bf70a1ad50c0500465397920b0137fb8475",
+    "upstream_sha256": "eef72b80143376fa7203051c4c0eec57a1d51082b330405c40ca59bb45f3d801",
+    "sha256": "eef72b80143376fa7203051c4c0eec57a1d51082b330405c40ca59bb45f3d801",
+    "preserved_customizations": false
+  },
+  {
+    "path": "kernel/supercall/dispatch.c",
+    "before_sha256": "44b099e11cb75e3a81dc4e37149e231ef6384c78c82f9deeb8e38acec0034d9e",
+    "upstream_sha256": "cc91e2537da9bc2e161476fcc47a7c50c98767b81d81918cd1f6e0c4ec374d57",
+    "sha256": "9401f82832454749c50c1803b6bf49f54c8e3415391870f3490806fa02f2e4e1",
+    "preserved_customizations": true
+  },
+  {
+    "path": "kernel/supercall/internal.h",
+    "before_sha256": "8a26bd8b51b772f337ef3c323a2d2935c5b5f101a5a0156117ce8ebdfbc035dd",
+    "upstream_sha256": "6ecd99edc02b8fa89795755c83a4ae6420be7866798e1a781f6d7c2a28053f28",
+    "sha256": "6ecd99edc02b8fa89795755c83a4ae6420be7866798e1a781f6d7c2a28053f28",
+    "preserved_customizations": false
+  },
+  {
+    "path": "kernel/supercall/perm.c",
+    "before_sha256": "1a8c38120f77b2613e2947f0ce0d2ef020c1dd1545b6f29f7d5e324d932a79e2",
+    "upstream_sha256": "c3e06ac5257f8cbc7942620d2942f4a7159ee1a82e6545e7a09dea01c54d63ec",
+    "sha256": "c3e06ac5257f8cbc7942620d2942f4a7159ee1a82e6545e7a09dea01c54d63ec",
+    "preserved_customizations": false
+  },
+  {
+    "path": "userspace/ksud/Cargo.toml",
+    "before_sha256": "133d2ad3911866dad1189387e48998477dd6879606573acf2f31ff58b12ea0b6",
+    "upstream_sha256": "1faede0068cfcd6a9b8dea71c6a583f04bbacdfce6007bb1938c1304d21177fb",
+    "sha256": "1faede0068cfcd6a9b8dea71c6a583f04bbacdfce6007bb1938c1304d21177fb",
+    "preserved_customizations": false
+  },
+  {
+    "path": "userspace/ksud/src/assets.rs",
+    "before_sha256": "713eb53664e9b42beb836daa304ea1340efed20bfaacf236a5a7cffaecea6d38",
+    "upstream_sha256": "1125479cef3fcbd1e7e207482f8214a0fdc39576c1f839c5b6cab0be81392d5b",
+    "sha256": "1125479cef3fcbd1e7e207482f8214a0fdc39576c1f839c5b6cab0be81392d5b",
+    "preserved_customizations": false
+  },
+  {
+    "path": "userspace/ksud/src/boot_patch.rs",
+    "before_sha256": "e9f02ce35e8315a3be292511f8ab6a839540ebb156e91a1a8d6461f7fd2596a6",
+    "upstream_sha256": "ef0572cf3e9b10e1dfeaa379d86e79f9b12aca02f482c89d82a94399dfe7e5eb",
+    "sha256": "ef0572cf3e9b10e1dfeaa379d86e79f9b12aca02f482c89d82a94399dfe7e5eb",
+    "preserved_customizations": false
+  },
+  {
+    "path": "userspace/ksud/src/cli.rs",
+    "before_sha256": "bd87f06a8a2961cf90316b1f525d588ab4f0beb3d362c7dc8e49e1308c94b50a",
+    "upstream_sha256": "52102214a24e83cad82287cb6ac98587a14ca1c99db99e0116b16ea5ae294c48",
+    "sha256": "29a9e5538bf265b91604182734b2460d1c123960449c0551072617d3192a24aa",
+    "preserved_customizations": true
+  },
+  {
+    "path": "userspace/ksud/src/hot_install.rs",
+    "before_sha256": "eb04570c63669c5eb4d77cc5f024d77548c07a425b1654789f03d108f8667074",
+    "upstream_sha256": "b8890f1554fbfa0f6af0808ef3e44a400761afa83f1312c09c406b2a4b160a6c",
+    "sha256": "b8890f1554fbfa0f6af0808ef3e44a400761afa83f1312c09c406b2a4b160a6c",
+    "preserved_customizations": false
+  },
+  {
+    "path": "userspace/ksud/src/late_load.rs",
+    "before_sha256": "3940dcec1d3f9b088a689748067943615dd49763fb24f3b61764bf2813407d77",
+    "upstream_sha256": "17c83cde9e1033888a983829fe3a847691d0a8aedc7a03b7295ac4140436094e",
+    "sha256": "17c83cde9e1033888a983829fe3a847691d0a8aedc7a03b7295ac4140436094e",
+    "preserved_customizations": false
+  },
+  {
+    "path": "userspace/ksud/src/module.rs",
+    "before_sha256": "223807f285563525bd33873033a3745c32e367191f85ecfefead930bd3b9e9fe",
+    "upstream_sha256": "a528d908ddb858dec69512dfb19c8b2eba82f1f40d198377d6a1a99833fadf28",
+    "sha256": "5e7dfbdefb17e8a21cae8bba7abe06555cb1634f81b054b7054cfcfb79a8b93f",
+    "preserved_customizations": true
+  },
+  {
+    "path": "userspace/ksud/src/module_config.rs",
+    "before_sha256": "1fac246baa8a73643f1799382dd235733c54404d98316f580826b3aad14cb0b1",
+    "upstream_sha256": "49cbbcb5eaa23bdcb9c81bb8d2dadac9473b3bf36c3050f58d36b4a143b1bf82",
+    "sha256": "49cbbcb5eaa23bdcb9c81bb8d2dadac9473b3bf36c3050f58d36b4a143b1bf82",
+    "preserved_customizations": false
+  },
+  {
+    "path": "userspace/ksud/src/profile.rs",
+    "before_sha256": "c133822a862bcea3a6c13d5704aa47c8dc8c07f29704beb4d140baf806918cd5",
+    "upstream_sha256": "ffa89525b843e43e04deba6be630116d5b7fc18593360a615d724e949b14e444",
+    "sha256": "ffa89525b843e43e04deba6be630116d5b7fc18593360a615d724e949b14e444",
+    "preserved_customizations": false
+  },
+  {
+    "path": "userspace/ksud/src/su.rs",
+    "before_sha256": "abb2eff79ad70d549d0b9640e8f4f6e5134b019973fb624b4ac761fcc4ed41df",
+    "upstream_sha256": "a750a297dc9aa051ccbbc4eea4fedd6264d32a2f7eacf27a94716adaf0d503ba",
+    "sha256": "a750a297dc9aa051ccbbc4eea4fedd6264d32a2f7eacf27a94716adaf0d503ba",
+    "preserved_customizations": false
+  }
+]

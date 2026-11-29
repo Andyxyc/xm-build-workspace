@@ -1,0 +1,295 @@
+name: moksu R7.11 KSU CI32741 full core upgrade
+on:
+  push:
+    branches: [moksu-ksu32741-r711-20261129]
+    paths: ['moksu/r711/**', '.github/workflows/moksu-r711-core-upgrade.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: moksu-r711-core-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  source:
+    name: Reproduce R7.10 and merge pinned CI32741 core
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: config, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          repository: hartgerinktarcila-design/7kimisu
+          ref: 0246ca0f16ea2e3a6af030643bb6f74262e0e26c
+          path: old
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tiann/KernelSU
+          ref: 0c0fdb960178fa12d80d6cbcfdcb6ad8be6a865d
+          fetch-depth: 0
+          path: source
+          persist-credentials: false
+      - name: Reconstruct baseline and verify bounded core upgrade
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          python3 -m py_compile config/moksu/r711/prepare_r711.py config/moksu/r711/restore_source.py config/moksu/r711/package.py
+          python3 config/moksu/r711/prepare_r711.py source config old 2>&1 | tee out/source-upgrade.log
+          node --check source/userspace/ksud/assets/webadmin/app.js
+          test "$(git -C source rev-parse 339c2ac700e71ed2f33067dab137fc5a74b56725)" = 339c2ac700e71ed2f33067dab137fc5a74b56725
+          test "$(git -C source rev-list --count 339c2ac700e71ed2f33067dab137fc5a74b56725)" = 2741
+          cp source/R711-core-upgrade.json source/R711-baseline-check.json source/R710-input-checks.json out/
+          cp config/moksu/r711/restore_source.py out/
+          tar --exclude=.git --exclude=__pycache__ -czf out/moksu-r711-build-config.tar.gz -C config moksu .github
+          git -C config rev-parse HEAD > out/build-config-commit.txt
+          tar --exclude=.git --exclude=target --exclude=build --exclude=.gradle --exclude=.cxx --exclude=__pycache__ -czf out/moksu-r711-source.tar.gz -C source .
+          sha256sum out/moksu-r711-source.tar.gz > out/source-sha256.txt
+      - name: Preserve source diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          tar --exclude=.git --exclude=target --exclude=build --exclude=__pycache__ -czf out/diagnostic-source.tar.gz -C source .
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: moksu-r711-source, path: out/, retention-days: 30, if-no-files-found: error}
+  kernel:
+    name: CI32741 KMI ${{ matrix.kmi }} both architectures
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        kmi: [android12-5.10, android13-5.10, android13-5.15, android14-5.15, android14-6.1, android15-6.6, android16-6.12, android17-6.18]
+    container:
+      image: ghcr.io/ylarod/ddk-min:${{ matrix.kmi }}-20260828
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: tiann/KernelSU
+          ref: 339c2ac700e71ed2f33067dab137fc5a74b56725
+          fetch-depth: 0
+          path: source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with: {name: moksu-r711-source, path: input}
+      - name: Build original-manager-compatible native kernel modules
+        shell: bash
+        env:
+          KMI: ${{ matrix.kmi }}
+        run: |
+          set -euo pipefail
+          mkdir -p out/logs
+          python3 input/restore_source.py source input/moksu-r711-source.tar.gz "out/logs/$KMI-source-restore.json"
+          grep -q 'KSU_PACKAGE_NAME ?= com.moksu.manager' source/kernel/Kbuild
+          grep -q 'KSU_EXPECTED_HASH ?= df131f3197ed55a19d7e0a86a2b04635a5c0e5ea4bf9b596fef5a8e1d5bbcbd8' source/kernel/Kbuild
+          if [[ "$KMI" == android16-6.12 ]]; then
+            bash source/moksu-build/ksu331/build_lkm16.sh 2>&1 | tee "out/logs/$KMI.log"
+          else
+            bash source/moksu-build/ksu331/build_lkm.sh 2>&1 | tee "out/logs/$KMI.log"
+          fi
+          grep -q 'KernelSU version: 32741' "out/logs/$KMI.log"
+          for arch in aarch64 x86_64; do
+            module="out/$arch/${KMI}_kernelsu.ko"
+            test -s "$module"
+            grep -aq 'ksu_stealth_is_enabled' "$module"
+            grep -aq 'com.moksu.manager' "$module"
+            sha256sum "$module"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'moksu-r711-kmi-${{ matrix.kmi }}', path: out/, retention-days: 30, if-no-files-found: error}
+  android:
+    name: Build preserved R7.10 manager and run 12 input tests
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: tiann/KernelSU
+          ref: 339c2ac700e71ed2f33067dab137fc5a74b56725
+          fetch-depth: 0
+          path: source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with: {name: moksu-r711-source, path: input}
+      - name: Restore and hash exact manager tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          python3 input/restore_source.py source input/moksu-r711-source.tar.gz out/source-restore.json
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '21'}
+      - uses: android-actions/setup-android@v3
+        with: {packages: platform-tools, cmdline-tools-version: 16111833, log-accepted-android-sdk-licenses: false}
+      - run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;29.0.14206865'
+      - name: Assemble same-package manager and verify input policy tests
+        shell: bash
+        working-directory: source/manager
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :app:assembleRelease :app:testReleaseUnitTest --tests 'me.weishu.kernelsu.mok.MokInputPresentationTest' -PKSU_NAME=moksu -PKSU_PACKAGE_NAME=com.moksu.manager -PKSU_VERSION_NAME=3.3.1-CI32741-R7.11 -PKSU_VERSION_CODE=32741 -PMOKSU_APP_INFO_MODE=unified 2>&1 | tee "$GITHUB_WORKSPACE/out/gradle-R711.log"
+          cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/out/manager-raw-unsigned.apk"
+          cp -r app/build/test-results/testReleaseUnitTest "$GITHUB_WORKSPACE/out/unit-test-results"
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          reports=list(Path('app/build/test-results/testReleaseUnitTest').glob('TEST-*MokInputPresentationTest*.xml'))
+          assert len(reports)==1,reports
+          suite=ET.parse(reports[0]).getroot()
+          assert int(suite.attrib['tests'])==12,suite.attrib
+          assert all(int(suite.attrib.get(k,'0'))==0 for k in ('failures','errors','skipped')),suite.attrib
+          print('R711_INPUT_TESTS_PASS',suite.attrib['tests'])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: moksu-r711-android-tested, path: out/, retention-days: 30, if-no-files-found: error}
+  native:
+    name: Build CI32741 daemon with all 16 matching kernel modules
+    needs: [source, kernel]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: tiann/KernelSU
+          ref: 339c2ac700e71ed2f33067dab137fc5a74b56725
+          fetch-depth: 0
+          path: source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with: {name: moksu-r711-source, path: input}
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'moksu-r711-kmi-*', path: lkms, merge-multiple: true}
+      - name: Restore exact source and require fresh complete module matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          python3 input/restore_source.py source input/moksu-r711-source.tar.gz out/native-source-restore.json
+          python3 - <<'PY'
+          from pathlib import Path
+          kmis={'android12-5.10','android13-5.10','android13-5.15','android14-5.15','android14-6.1','android15-6.6','android16-6.12','android17-6.18'}
+          for arch in ('aarch64','x86_64'):
+              assert {p.name for p in Path('lkms',arch).glob('*_kernelsu.ko')}=={k+'_kernelsu.ko' for k in kmis}
+          PY
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '21'}
+      - uses: android-actions/setup-android@v3
+        with: {packages: platform-tools, cmdline-tools-version: 16111833, log-accepted-android-sdk-licenses: false}
+      - name: Prepare Android Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'ndk;29.0.14206865'
+          sudo apt-get update
+          sudo apt-get install -y libclang-dev
+          rustup update stable
+          rustup component add clippy rustfmt
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install cargo-ndk --locked
+      - name: Build both architectures with current native assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+          bash source/moksu-build/ksu331/build_userspace.sh 2>&1 | tee out/native-R711.log
+          for triple in aarch64-linux-android x86_64-linux-android; do
+            cp "source/target/$triple/release/ksuinit" "out/$triple/ksuinit"
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib,json
+          records={}
+          for arch in ('aarch64','x86_64'):
+              for module in sorted(Path('lkms',arch).glob('*_kernelsu.ko')):
+                  embedded=Path('source/userspace/ksud/bin',arch,module.name)
+                  assert embedded.read_bytes()==module.read_bytes(),module
+                  records[arch+'/'+module.name]={'sha256':hashlib.sha256(embedded.read_bytes()).hexdigest(),'size':embedded.stat().st_size,'copied_byte_identically':True}
+              init=Path('source/userspace/ksud/bin',arch,'ksuinit')
+              assert init.read_bytes()==Path('out',arch+'-linux-android','ksuinit').read_bytes()
+              records[arch+'/ksuinit']={'sha256':hashlib.sha256(init.read_bytes()).hexdigest(),'size':init.stat().st_size,'copied_byte_identically':True}
+          assert len(records)==18
+          Path('out/embedded-build-inputs.json').write_text(json.dumps(records,indent=2)+'\n')
+          PY
+      - name: Run Android arm64 compilation and Clippy checks
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+          export KSU_PACKAGE_NAME=com.moksu.manager
+          export CARGO_NET_GIT_FETCH_WITH_CLI=true
+          source .github/scripts/setup-rust-build.sh aarch64-linux-android 26
+          cd userspace/ksud
+          cargo ndk -t arm64-v8a -p 26 check --locked 2>&1 | tee "$GITHUB_WORKSPACE/out/cargo-ndk-check-R711.log"
+          cargo ndk -t arm64-v8a -p 26 clippy --locked 2>&1 | tee "$GITHUB_WORKSPACE/out/cargo-ndk-clippy-R711.log"
+      - name: Report formatting diagnostics without rewriting preserved source
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,os,re,subprocess
+          out=Path(os.environ['GITHUB_WORKSPACE'])/'out'
+          result=subprocess.run(['cargo','fmt','--package','ksud','--','--check'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+          (out/'cargo-fmt-R711.log').write_text(result.stdout)
+          check=(out/'cargo-ndk-check-R711.log').read_text()
+          clippy=(out/'cargo-ndk-clippy-R711.log').read_text()
+          report={'cargo_ndk_arm64_check':'passed','cargo_ndk_arm64_clippy':'passed_with_diagnostics' if 'warning:' in clippy else 'passed','cargo_check_warning_lines':len(re.findall(r'^warning:',check,re.M)),'cargo_clippy_warning_lines':len(re.findall(r'^warning:',clippy,re.M)),'cargo_fmt_check_exit_code':result.returncode,'cargo_fmt_check_passed':result.returncode==0,'source_reformatted':False,'formatting_scope':'ksud package including preserved R7.10 custom code; diagnostic only to avoid unrelated baseline rewrites'}
+          (out/'native-validation.json').write_text(json.dumps(report,indent=2)+'\n')
+          print(json.dumps(report,indent=2))
+          if result.returncode:
+              print('::warning::cargo fmt --check found formatting differences; full diagnostics retained in cargo-fmt-R711.log; source was not rewritten and formatting is not reported as passing')
+              print(result.stdout[:12000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: moksu-r711-native, path: out/, retention-days: 30, if-no-files-found: error}
+  package:
+    name: Assemble checked APK and complete unsigned delivery
+    needs: [source, android, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: config, persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {name: moksu-r711-android-tested, path: android}
+      - uses: actions/download-artifact@v4
+        with: {name: moksu-r711-native, path: native}
+      - uses: actions/download-artifact@v4
+        with: {name: moksu-r711-source, path: input}
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'moksu-r711-kmi-*', path: lkms, merge-multiple: true}
+      - uses: android-actions/setup-android@v3
+        with: {packages: platform-tools, cmdline-tools-version: 16111833, log-accepted-android-sdk-licenses: false}
+      - run: sdkmanager 'build-tools;37.0.0'
+      - name: Validate embedded input assets and assemble final APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out/lib64
+          python3 config/moksu/r711/package.py
+          BT="$ANDROID_HOME/build-tools/37.0.0"
+          "$BT/zipalign" -p -f 4 out/merged-unaligned.apk out/moksu-KSU32741-R7.11-UNSIGNED.apk
+          "$BT/zipalign" -c -v 4 out/moksu-KSU32741-R7.11-UNSIGNED.apk > out/alignment-report.txt
+          "$BT/aapt" dump badging out/moksu-KSU32741-R7.11-UNSIGNED.apk > out/apk-badging.txt
+          "$BT/aapt" dump permissions out/moksu-KSU32741-R7.11-UNSIGNED.apk > out/permissions.txt
+          grep -q "name='com.moksu.manager' versionCode='32741' versionName='3.3.1-CI32741-R7.11'" out/apk-badging.txt
+          grep -q "application-label:'moksu'" out/apk-badging.txt
+          cp "$BT/lib/apksigner.jar" "$BT/zipalign" "$BT/aapt" out/
+          cp "$BT/lib64/libc++.so" out/lib64/
+          git -C config rev-parse HEAD > out/final-build-config-commit.txt
+          sha256sum out/moksu-KSU32741-R7.11-UNSIGNED.apk > out/unsigned-sha256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: moksu-r711-tested-complete-unsigned, path: out/, retention-days: 30, if-no-files-found: error}
